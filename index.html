@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>سجادتك | سجاد تافتنج مصنوع يدوياً</title>
 <meta name="description" content="سجادتك: سجاد تافتنج مصنوع يدوياً بتصميمك. كيبورد، سيارات، حائط، أرضيات.">
-<script src="shop-rules.js"></script>
+<script src="shop-rules.js?v=categories1"></script>
 <script src="config.js"></script>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400&display=swap">
@@ -1094,16 +1094,8 @@ class Component extends DCLogic {
     })();
     /* الأسعار الثابتة لكل القطع (تتغير من لوحة الأدمن > الإعدادات). القطعة التي لها أسعار خاصة تتجاوزها. */
     const PRE_DEF = [{ l: 'صغير (10×30 سم)', p: 15, a: 10, d: 5 }, { l: 'كبير (16×40 سم)', p: 20, a: 15, d: 5 }];
-    const PRE = (() => {
-      try {
-        const a = JSON.parse(TXC.cfg_sizes);
-        if (Array.isArray(a)) {
-          const r = a.slice(0, 6).map(z => ({ l: String(z.l || '').slice(0, 60), p: Math.max(0, Number(z.p) || 0), a: Math.max(0, Number(z.a) || 0), d: Math.min(365, Math.max(0, parseInt(z.d, 10) || 0)) })).filter(z => z.l && (z.a > 0 || z.p > 0));
-          if (r.length) return r;
-        }
-      } catch (e) {}
-      return PRE_DEF;
-    })();
+    const PRE = SJRules.rows('kb',TXC,PRE_DEF);
+    const packs = SJRules.rows('car',TXC).sort((a,b)=>a.q-b.q);
     const P = [];
     const PM = {};
     if (cfgOn) {
@@ -1113,7 +1105,11 @@ class Component extends DCLogic {
         } } });
     }
 
-    P.forEach(p => { p.raw = p.raw || p.name; p.xs = p.xs || []; p.cols = p.cols || [{ n: '', raw: '', imgs: p.imgs || [] }]; if (p.cat !== 'kb') p.sizes = SJRules.sizes(p.cat,p.sizes,CATS.find(c=>c.id===p.cat).sizes); if (!p.sizes.length) p.sizes = (p.cat === 'kb' && p.grp !== 'b' ? [PRE[p.grp === 'l' && PRE.length > 1 ? 1 : 0]] : PRE).map(z => ({ l: this.esc(z.l), raw: z.l, p: z.p, a: z.a, d: z.d })); p.sizes.forEach(z => { z.raw = z.raw || z.l; if (!(z.p > 0)) z.p = z.a; }); });
+    P.forEach(p => { p.raw = p.raw || p.name; p.xs = p.xs || []; p.cols = p.cols || [{ n: '', raw: '', imgs: p.imgs || [] }]; if (p.cat !== 'kb') {
+      if (!TXC[SJRules.key(p.cat)]) p.sizes=SJRules.sizes(p.cat,p.sizes,CATS.find(c=>c.id===p.cat).sizes);
+      else if (p.cat==='car') p.sizes=[{...packs[0],l:'سجاد سيارات'}];
+      else p.sizes=SJRules.rows(p.cat,TXC).map(z=>({...z,raw:z.l,l:this.esc(z.l)}));
+    } if (!p.sizes.length) p.sizes = (p.cat === 'kb' && p.grp !== 'b' ? [PRE[p.grp === 'l' && PRE.length > 1 ? 1 : 0]] : PRE).map(z => ({ l: this.esc(z.l), raw: z.l, p: z.p, a: z.a, d: z.d })); p.sizes.forEach(z => { z.raw = z.raw || z.l; if (!(z.p > 0)) z.p = z.a; }); });
 
     const fmt = v => String(Math.round(v * 100) / 100);
     const globalDiscount = Math.max(0, Math.min(90, parseInt(TXC.cfg_discount || '0', 10) || 0));
@@ -1135,7 +1131,7 @@ class Component extends DCLogic {
     let appliedPromo = null;
     const originalPrice = (p, si) => Math.max(0, Number(p.sizes[si].p) || 0);
     const withDiscount = (base,percent) => Math.round(base*(100-percent))/100;
-    const carPrice = q => withDiscount(SJRules.cars(q),globalDiscount);
+    const carPrice = q => globalDiscount ? withDiscount(SJRules.cars(q,packs),globalDiscount) : SJRules.cars(q,packs,'a');
     const price = (p, si) => {
       const z = p.sizes[si], base = originalPrice(p, si);
       if (globalDiscount > 0) return withDiscount(base,globalDiscount);
@@ -1298,7 +1294,7 @@ class Component extends DCLogic {
     const renderP = (fresh, fx) => {
       const p = PM[ps.id];
       const s = p.sizes[ps.si];
-      const original = p.cat==='car' ? SJRules.cars(ps.q) : originalPrice(p,ps.si);
+      const original = p.cat==='car' ? SJRules.cars(ps.q,packs) : originalPrice(p,ps.si);
       const nw = p.cat==='car' ? carPrice(ps.q) : price(p, ps.si);
       const nImg = (cim(p, ps.ci).length || 3);
       const on = fav.indexOf(p.id) > -1;
@@ -1309,7 +1305,7 @@ class Component extends DCLogic {
       p.sizes.forEach((z, i) => {
         chips += '<button type="button" class="chip' + (i === ps.si ? ' on' : '') + '" data-act="size" data-i="' + i + '" aria-pressed="' + (i === ps.si) + '"><span>' + z.l + '</span><small>' + fmt(price(p, i)) + ' د.أ</small></button>';
       });
-      if (p.cat==='car') chips = [1,2,4].map((q,i)=>'<button type="button" class="chip'+(ps.q===q?' on':'')+'" data-act="pack" data-i="'+q+'">'+['قطعة','قطعتين','٤ قطع'][i]+' · '+fmt(carPrice(q))+' د.أ</button>').join('');
+      if (p.cat==='car') chips = packs.map(({q})=>'<button type="button" class="chip'+(ps.q===q?' on':'')+'" data-act="pack" data-i="'+q+'">'+(q===1?'قطعة':q===2?'قطعتين':q+' قطع')+' · '+fmt(carPrice(q))+' د.أ</button>').join('');
       let colsH = '';
       if (p.cols.length > 1) {
         colsH = '<div class="cols" role="group" aria-label="' + T('اللون') + '">';
