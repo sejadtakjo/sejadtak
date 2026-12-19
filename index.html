@@ -948,12 +948,12 @@ class Component extends DCLogic {
       const products = a[1].map(r => ({
         id: String(r.id), cat: String(r.cat), name: this.esc(r.name), raw: String(r.name || ''), disc: int(r.disc, 0, 90),
         grp: (g => (g === 'l' || g === 'b') ? g : 's')(((Array.isArray(r.sizes) ? r.sizes : []).filter(z => z && z.g)[0] || {}).g),
-        sizes: (Array.isArray(r.sizes) ? r.sizes : []).filter(z => z && !z.g).map(z => ({ l: this.esc(z.l), raw: String(z.l || ''), p: Math.max(0, Number(z.p) || 0), a: (z.a == null || z.a === '') ? 0 : Math.max(0, Number(z.a) || 0), d: int(z.d, 0, 365) })).filter(z => z.p > 0 || z.a > 0),
+        sizes: (Array.isArray(r.sizes) ? r.sizes : []).filter(z => z && !z.g).map(z => ({ q:+z.q, l: this.esc(z.l), raw: String(z.l || ''), p: Math.max(0, Number(z.p) || 0), a: (z.a == null || z.a === '') ? 0 : Math.max(0, Number(z.a) || 0), d: int(z.d, 0, 365) })).filter(z => z.p > 0 || z.a > 0),
         imgs: (Array.isArray(r.imgs) ? r.imgs : []).map(url).filter(Boolean),
         mk: ((Array.isArray(r.sizes) ? r.sizes : []).filter(z => z && z.g)[0] || {})
       }));
       products.forEach(p => {
-        const mk = p.mk || {}; delete p.mk;
+        const mk = p.mk || {}; delete p.mk; p.own=mk.own===true;
         p.xs = (Array.isArray(mk.x) ? mk.x : []).map(String).filter(c => /^(kb|car|wall|floor)$/.test(c) && c !== p.cat);
         p.cols = [{ n: this.esc(mk.n0 || ''), raw: String(mk.n0 || ''), imgs: p.imgs }].concat((Array.isArray(mk.c) ? mk.c : []).slice(0, 12).map(c => ({ n: this.esc((c && c.n) || ''), raw: String((c && c.n) || ''), imgs: (Array.isArray(c && c.i) ? c.i : []).map(url).filter(Boolean) })).filter(c => c.imgs.length));
       });
@@ -1100,14 +1100,16 @@ class Component extends DCLogic {
     const PM = {};
     if (cfgOn) {
       SJRules.ordered((cd && cd.products) || [], TXC.cfg_order).forEach(p => { if (CATS.some(c => c.id === p.cat)) { for (const cat of [p.cat,...new Set(p.xs)]) {
-          const item = cat === p.cat ? p : {...p, source:p.id, id:p.id+'_'+cat, cat, sizes:[]};
+          const item = cat === p.cat ? p : {...p, source:p.id, id:p.id+'_'+cat, cat, own:false, sizes:[]};
           P.push(item); PM[item.id] = item;
         } } });
     }
 
-    P.forEach(p => { p.raw = p.raw || p.name; p.xs = p.xs || []; p.cols = p.cols || [{ n: '', raw: '', imgs: p.imgs || [] }]; if (p.cat !== 'kb') {
+    P.forEach(p => { p.raw = p.raw || p.name; p.xs = p.xs || []; p.cols = p.cols || [{ n: '', raw: '', imgs: p.imgs || [] }]; if(p.cat==='car'){
+      p.packs=p.own&&p.sizes.some(z=>z.q===1)?[...p.sizes].sort((a,b)=>a.q-b.q):packs;
+      p.sizes=[{...p.packs[0],raw:'سجاد سيارات',l:'سجاد سيارات'}];
+    } else if (p.cat !== 'kb' && !(p.own&&p.sizes.length)) {
       if (!TXC[SJRules.key(p.cat)]) p.sizes=SJRules.sizes(p.cat,p.sizes,CATS.find(c=>c.id===p.cat).sizes);
-      else if (p.cat==='car') p.sizes=[{...packs[0],l:'سجاد سيارات'}];
       else p.sizes=SJRules.rows(p.cat,TXC).map(z=>({...z,raw:z.l,l:this.esc(z.l)}));
     } if (!p.sizes.length) p.sizes = (p.cat === 'kb' && p.grp !== 'b' ? [PRE[p.grp === 'l' && PRE.length > 1 ? 1 : 0]] : PRE).map(z => ({ l: this.esc(z.l), raw: z.l, p: z.p, a: z.a, d: z.d })); p.sizes.forEach(z => { z.raw = z.raw || z.l; if (!(z.p > 0)) z.p = z.a; }); });
 
@@ -1131,13 +1133,13 @@ class Component extends DCLogic {
     let appliedPromo = null;
     const originalPrice = (p, si) => Math.max(0, Number(p.sizes[si].p) || 0);
     const withDiscount = (base,percent) => Math.round(base*(100-percent))/100;
-    const carPrice = q => globalDiscount ? withDiscount(SJRules.cars(q,packs),globalDiscount) : SJRules.cars(q,packs,'a');
+    const carPrice = (p,q) => globalDiscount ? withDiscount(SJRules.cars(q,p.packs),globalDiscount) : SJRules.cars(q,p.packs,'a');
     const price = (p, si) => {
       const z = p.sizes[si], base = originalPrice(p, si);
       if (globalDiscount > 0) return withDiscount(base,globalDiscount);
       return z.a > 0 ? z.a : Math.round(base * (1 - (p.disc || 0) / 100) * 100) / 100;
     };
-    const subtotal = it => PM[it.id].cat==='car' ? carPrice(it.q) : price(PM[it.id],it.si)*it.q;
+    const subtotal = it => PM[it.id].cat==='car' ? carPrice(PM[it.id],it.q) : price(PM[it.id],it.si)*it.q;
     const linePrice = (it,promo) => withDiscount(subtotal(it),promo?.percent||0);
     const hasD = (p, si) => price(p, si) < originalPrice(p, si);
     const discountPercent = (p, si) => globalDiscount > 0 ? globalDiscount : (hasD(p, si) && originalPrice(p, si) > 0 ? Math.round((1 - price(p, si) / originalPrice(p, si)) * 100) : 0);
@@ -1294,8 +1296,8 @@ class Component extends DCLogic {
     const renderP = (fresh, fx) => {
       const p = PM[ps.id];
       const s = p.sizes[ps.si];
-      const original = p.cat==='car' ? SJRules.cars(ps.q,packs) : originalPrice(p,ps.si);
-      const nw = p.cat==='car' ? carPrice(ps.q) : price(p, ps.si);
+      const original = p.cat==='car' ? SJRules.cars(ps.q,p.packs) : originalPrice(p,ps.si);
+      const nw = p.cat==='car' ? carPrice(p,ps.q) : price(p, ps.si);
       const nImg = (cim(p, ps.ci).length || 3);
       const on = fav.indexOf(p.id) > -1;
       const cat = CATS.filter(c => c.id === p.cat)[0];
@@ -1305,7 +1307,7 @@ class Component extends DCLogic {
       p.sizes.forEach((z, i) => {
         chips += '<button type="button" class="chip' + (i === ps.si ? ' on' : '') + '" data-act="size" data-i="' + i + '" aria-pressed="' + (i === ps.si) + '"><span>' + z.l + '</span><small>' + fmt(price(p, i)) + ' د.أ</small></button>';
       });
-      if (p.cat==='car') chips = packs.map(({q})=>'<button type="button" class="chip'+(ps.q===q?' on':'')+'" data-act="pack" data-i="'+q+'">'+(q===1?'قطعة':q===2?'قطعتين':q+' قطع')+' · '+fmt(carPrice(q))+' د.أ</button>').join('');
+      if (p.cat==='car') chips = p.packs.map(({q})=>'<button type="button" class="chip'+(ps.q===q?' on':'')+'" data-act="pack" data-i="'+q+'">'+(q===1?'قطعة':q===2?'قطعتين':q+' قطع')+' · '+fmt(carPrice(p,q))+' د.أ</button>').join('');
       let colsH = '';
       if (p.cols.length > 1) {
         colsH = '<div class="cols" role="group" aria-label="' + T('اللون') + '">';
