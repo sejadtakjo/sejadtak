@@ -105,6 +105,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--orange)}
 <body>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/shop-rules.js"></script>
 <script src="/config.js"></script>
 <script>
 var MANIFEST=[{"k": "t14umzdr", "d": "سجادتك", "g": "الشريط العلوي"}, {"k": "tjepo27", "d": "الرئيسية", "g": "الشريط العلوي"}, {"k": "t1pelkjv", "d": "آراء العملاء", "g": "الشريط العلوي"}, {"k": "t1cy1d2h", "d": "المفضلة", "g": "الشريط العلوي"}, {"k": "t1hjhbqg", "d": "السلة", "g": "الشريط العلوي"}, {"k": "t1w3n2q8", "d": "سجاد سيارات", "g": "الواجهة الرئيسية"}, {"k": "to8klox", "d": "اضغط للقسم", "g": "الواجهة الرئيسية"}, {"k": "tz40rj9", "d": "سجاد كيبورد", "g": "الواجهة الرئيسية"}, {"k": "tj5m3jr", "d": "سجاد حائط", "g": "الواجهة الرئيسية"}, {"k": "t960ayd", "d": "سجاد أرضيات", "g": "الواجهة الرئيسية"}, {"k": "t3i9l3v", "d": "تصميمك . خيوطنا . سجادتك", "g": "الواجهة الرئيسية"}, {"k": "t8u5wya", "d": "انزل لتشاهد المزيد", "g": "الواجهة الرئيسية"}, {"k": "t1nr0utr", "d": "تصميمك", "g": "الشريط البرتقالي المتحرك"}, {"k": "t1ijjv7n", "d": "خيوطنا", "g": "الشريط البرتقالي المتحرك"}, {"k": "t1u9oiue", "d": "منتجاتنا", "g": "عناوين الأقسام"}, {"k": "tib4fra", "d": "اسحب كل صف جانباً لتشاهد المزيد من السجادات.", "g": "عناوين الأقسام"}, {"k": "tjrt3jv", "d": "حجم صغير", "g": "عناوين الأقسام"}, {"k": "t11v6wpv", "d": "حجم كبير", "g": "عناوين الأقسام"}, {"k": "t1fpzfce", "d": "اسحب لتشاهد المزيد", "g": "عناوين الأقسام"}, {"k": "t1nqcr2a", "d": "أضف رأيك", "g": "عناوين الأقسام"}, {"k": "tfz1oel", "d": "شاركنا تجربتك", "g": "عناوين الأقسام"}, {"k": "tzv6lhx", "d": "اكتب رأيك وارفع صورتك", "g": "عناوين الأقسام"}, {"k": "t10op9a5", "d": "عمّان، الأردن · sejadtak.shop", "g": "أسفل الصفحة"}, {"k": "t19xd18w", "d": "اطلب تصميمك الخاص", "g": "أسفل الصفحة"}, {"k": "t1xhodnm", "d": "إنستغرام", "g": "أسفل الصفحة"}, {"k": "t78hqc8", "d": "فيسبوك", "g": "أسفل الصفحة"}, {"k": "tkw1", "d": "تصميمك", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tkw2", "d": "خيوطنا", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tkw3", "d": "سجادتك", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1olk4kw", "d": "قريباً", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tsls223", "d": "خصم", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1ugogy0", "d": "وفّر", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tsnbdro", "d": "الحجم المتوفر", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tc1orpo", "d": "مدة التنفيذ", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1ph43zc", "d": "أيام", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1mm0b27", "d": "الكمية", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1e0dbwh", "d": "المجموع", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tqn3qxs", "d": "أضف إلى السلة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1prepa", "d": "اطلب الآن", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tzgivc6", "d": "الحجم", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t9m9cf9", "d": "عدد القطع", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1h1mt3v", "d": "متابعة التسوق", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "txlemaq", "d": "السلة فارغة حالياً", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t15ph0kx", "d": "تصفح المنتجات", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tmx02ru", "d": "لم تضف أي قطعة للمفضلة بعد.", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t134xqt1", "d": "اضغط على القلب بجانب السعر لحفظ ما يعجبك.", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tdgq6pd", "d": "للسلة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1xg9sxi", "d": "نوع الطلب", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tn2m3t0", "d": "تصميم خاص", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tpt1g71", "d": "السعر والمدة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t8naz3r", "d": "نحددها بعد مراجعة تصميمك", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1w3epm8", "d": "السعر النهائي", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tdlmco0", "d": "تصميمك الخاص", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1r5x45m", "d": "خطوة أخيرة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tf4lemb", "d": "معلومات الطلب", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t16duk29", "d": "الاسم الكامل", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "teh9c3v", "d": "رقم الهاتف", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "th6d8c7", "d": "المنطقة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1gqqspt", "d": "العنوان التفصيلي", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1vq274", "d": "صورة تصميمك", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1qrwrd0", "d": "إضافة صورة (اختياري)", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t6ij3cw", "d": "اختر صورة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t158yb4b", "d": "أرسل الطلب على واتساب", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1dwe0m2", "d": "إلغاء", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tbif6y7", "d": "تم تجهيز طلبك", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "ty8tz9q", "d": "فتح واتساب مرة أخرى", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tysudiz", "d": "إغلاق", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "ti2aat2", "d": "أُضيفت إلى السلة ✓", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1bmgmig", "d": "واتساب", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tvjfzt2", "d": "اختياري", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1j0n8c2", "d": "صورة تصميمك (مطلوبة)", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1pir2ib", "d": "جاري إرسال طلبك...", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "txkisdk", "d": "تم الطلب", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1hjp7xk", "d": "وصلنا طلبك يا", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tp2dpf4", "d": "وسنتواصل معك قريباً على رقمك لتأكيد التفاصيل.", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t5xddmw", "d": "تمام", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tg12p47", "d": "اسمك", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "tv4jzyx", "d": "التقييم", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t10gv4if", "d": "رأيك بالسجادة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t7bns46", "d": "إرسال رأيك", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1ipztg8", "d": "جاري الإرسال...", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1vhxq9x", "d": "شكراً لك!", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1wjtsav", "d": "وصل رأيك وسيظهر بعد مراجعته.", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1664rak", "d": "داخل عمان", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "twwty3a", "d": "خارج عمان", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1hfm53x", "d": "التوصيل", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t1s6he6t", "d": "اختر المنطقة", "g": "السلة وصفحة المنتج ونموذج الطلب"}, {"k": "t2zp1h", "d": "العنوان بالتفصيل", "g": "السلة وصفحة المنتج ونموذج الطلب"}];
@@ -465,18 +466,40 @@ function viewProducts() {
   }));
   body.appendChild(chips);
   var list = h('div', { style: 'margin-top:12px' }, h('div', { class: 'empty' }, 'جارٍ التحميل...')); body.appendChild(list);
-  sb.from('products').select('*').order('sort', { ascending: true }).order('created_at', { ascending: true }).then(function (r) {
+  sb.from('products').select('*').order('sort', { ascending: true }).order('created_at', { ascending: true }).then(async function (r) {
     if (r.error) return fail(r.error);
-    products = r.data || []; list.textContent = '';
+    const order = await sb.from('site_texts').select('value').eq('key','cfg_order').maybeSingle();
+    if (!list.isConnected) return;
+    if (order.error) return fail(order.error);
+    products = SJRules.ordered(r.data || [],order.data?.value); list.textContent = '';
+    let busy=false;
+    async function move(from,to) {
+      if (busy || from===to || !rows[from] || !rows[to]) return;
+      busy=true;
+      const next=rows.slice();
+      next.splice(to,0,next.splice(from,1)[0]);
+      const visible=new Set(rows);
+      let i=0;
+      const ids=products.map(p=>(visible.has(p)?next[i++]:p).id);
+      const result=await sb.from('site_texts').upsert({key:'cfg_order',value:JSON.stringify(ids)});
+      if(result.error){busy=false; return fail(result.error);}
+      if(list.isConnected){toast('تم حفظ الترتيب'); viewProducts();}
+    }
+    list.appendChild(h('small',{class:'hint'},'اسحب المنتج للمكان المطلوب أو اختر رقمه. يُحفظ الترتيب تلقائياً ويُطبّق على الأقسام المشتركة.'));
     var rows = products.filter(function (p) { var mx = ((p.sizes || []).filter(function (z) { return z && z.g; })[0] || {}).x || []; return pf === 'all' || p.cat === pf || mx.indexOf(pf) > -1; });
     if (!rows.length) list.appendChild(h('div', { class: 'empty' }, 'لا توجد منتجات هنا. اضغط «منتج جديد».'));
-    rows.forEach(function (p) {
+    rows.forEach(function (p,index) {
       var gm = (p.sizes || []).filter(function (z) { return z && z.g; })[0], gl = { s: 'صغير', l: 'كبير', b: 'الحجمين' }[gm ? gm.g : 's'];
       var pr = (p.sizes || []).filter(function (z) { return z && !z.g; }).map(function (z) { return num(z.a) > 0 ? num(z.a) : num(z.p); }).filter(function (v) { return v > 0; }), lo = Math.min.apply(null, pr), hi = Math.max.apply(null, pr);
-      list.appendChild(h('div', { class: 'row' + (p.active ? '' : ' off') },
+      list.appendChild(h('div', { class: 'row' + (p.active ? '' : ' off'), draggable:'true',
+        ondragstart:e=>e.dataTransfer.setData('application/x-product',String(index)),
+        ondragover:e=>e.preventDefault(),
+        ondrop:e=>{e.preventDefault(); const id=e.dataTransfer.getData('application/x-product'); if(id!=='') move(+id,index);} },
         (p.imgs && p.imgs[0]) ? h('img', { class: 'th', src: p.imgs[0], alt: '' }) : h('div', { class: 'th' }, 'بدون صورة'),
-        h('div', { class: 'tx' }, h('b', null, p.name), h('small', null, CATS[p.cat] + ((gm && gm.x && gm.x.length) ? ' + ' + gm.x.map(function (k) { return CATS[k]; }).join(' + ') : '') + (p.cat === 'kb' ? ' · ' + gl : '') + ((gm && gm.c && gm.c.length) ? ' · ' + (gm.c.length + 1) + ' ألوان' : '') + ' · ' + (pr.length ? 'أسعار خاصة: ' + (lo === hi ? lo : lo + '–' + hi) + ' د.أ' : 'الأسعار الثابتة') + (p.active ? '' : ' · مخفي'))),
+        h('div', { class: 'tx' }, h('b', null, p.name), h('small', null, CATS[p.cat] + ((gm && gm.x && gm.x.length) ? ' + ' + gm.x.map(function (k) { return CATS[k]; }).join(' + ') : '') + (p.cat === 'kb' ? ' · ' + gl : '') + ((gm && gm.c && gm.c.length) ? ' · ' + (gm.c.length + 1) + ' ألوان' : '') + ' · ' + (p.cat!=='kb'?fixedInfo(p.cat):pr.length ? 'أسعار خاصة: ' + (lo === hi ? lo : lo + '–' + hi) + ' د.أ' : 'الأسعار الثابتة') + (p.active ? '' : ' · مخفي'))),
         h('div', { class: 'acts' },
+          h('select',{'aria-label':'ترتيب '+p.name,style:'width:auto;max-width:120px;min-height:36px',onchange:e=>move(index,+e.target.value)},
+            rows.map((_,i)=>h('option',{value:i,selected:i===index},(i+1)+(i===0?' · الأول':i===rows.length-1?' · الأخير':'')))),
           h('button', { class: 'btn sec sm', onclick: function () { editProduct(p); } }, 'تعديل'),
           h('button', { class: 'btn sec sm', onclick: function () { sb.from('products').update({ active: !p.active }).eq('id', p.id).then(function (r) { r.error ? fail(r.error) : viewProducts(); }); } }, p.active ? 'إخفاء' : 'إظهار'),
           h('button', { class: 'btn red sm', onclick: function () {
@@ -507,8 +530,11 @@ function imgGrid(arr, folder, onChange, multi) {
   }
   draw(); return box;
 }
+function fixedInfo(cat) {
+  return cat==='car'?'قطعة 40 · قطعتان 70 · 4 قطع 100 د.أ':SJRules.sizes(cat,[],PRE_DEF).map(z=>z.l+' من '+z.p+' إلى '+z.a+' د.أ').join(' | ');
+}
 function editProduct(p) {
-  var isNew = !p; p = p || { cat: pf !== 'all' ? pf : 'kb', name: '', disc: 0, sizes: [], imgs: [], active: true, sort: 0 };
+  var isNew = !p; p = p ? {...p} : { cat: pf !== 'all' ? pf : 'kb', name: '', disc: 0, sizes: [], imgs: [], active: true, sort: 0 };
   var imgs = (p.imgs || []).slice(), removed = [];
   var name = h('input', { value: p.name, maxlength: 120 });
   var cat = h('select', null, Object.keys(CATS).map(function (k) { return h('option', { value: k, selected: p.cat === k }, CATS[k]); }));
@@ -541,12 +567,14 @@ function editProduct(p) {
   var grpSel = h('select', null, [['s', 'حجم صغير'], ['l', 'حجم كبير'], ['b', 'الحجمين معاً']].map(function (o) { return h('option', { value: o[0], selected: grp === o[0] }, o[1]); }));
   var grpBox = h('label', { class: 'fld' }, h('span', null, 'يظهر ضمن (سجاد الكيبورد فقط)'), grpSel);
   function showGrp() { grpBox.style.display = cat.value === 'kb' ? '' : 'none'; }
-  cat.onchange = function () { showGrp(); drawX(); }; showGrp();
+  cat.onchange = function () { showGrp(); drawX(); drawSz(); }; showGrp();
   var preTxt = h('small', { style: 'opacity:.85' }), szBox = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
   var sizes = (p.sizes || []).map(function (z) { return { l: z.l, p: z.p, a: z.a == null ? '' : z.a, d: z.d }; });
   var cust = h('input', { type: 'checkbox', checked: custom, style: 'width:22px;min-height:22px', onchange: function () { custom = cust.checked; if (custom && !sizes.length) sizes = PRE.map(function (z) { return { l: z.l, p: z.p, a: z.a, d: z.d }; }); drawSz(); } });
   function drawSz() {
     szBox.textContent = '';
+    if(cust.parentElement) cust.parentElement.style.display=cat.value==='kb'?'flex':'none';
+    if(cat.value!=='kb'){preTxt.textContent=fixedInfo(cat.value); return;}
     preTxt.textContent = custom ? '' : 'الأسعار الثابتة: ' + PRE.map(function (z) { return z.l + ' — قبل ' + z.p + ' / بعد ' + z.a + ' د.أ — ' + z.d + ' أيام'; }).join('  |  ');
     if (!custom) return;
     sizes.forEach(function (z, i) {
@@ -569,13 +597,14 @@ function editProduct(p) {
     h('div', { class: 'fld' }, h('span', null, 'الصور (الأولى تظهر على البطاقة). يفضّل PNG بخلفية شفافة'), imgGrid(imgs, 'products', function (u) { removed.push(u); }, true)),
     h('div', { class: 'fld' }, h('span', null, 'ألوان أخرى لنفس القطعة (نفس الحجم والسعر) — الصور أعلاه هي اللون الأول'), h('label', { class: 'fld' }, h('span', null, 'اسم اللون الأول (يظهر فقط إذا أضفت ألواناً)'), n0), colBox),
     h('div', { class: 'fld' }, h('span', null, 'يظهر أيضاً في قسم'), xBox),
-    h('div', { class: 'g2' }, h('label', { class: 'fld' }, h('span', null, 'الترتيب (الأصغر أولاً)'), sort), h('label', { class: 'fld' }, h('span', null, 'ظاهر في المتجر'), active)),
+    h('div', { class: 'g2' }, h('small',{class:'hint'},'غيّر الترتيب من قائمة المنتجات'), h('label', { class: 'fld' }, h('span', null, 'ظاهر في المتجر'), active)),
     h('div', { class: 'acts' }, save, h('button', { class: 'btn sec', type: 'button', onclick: function () { m.remove(); } }, 'إلغاء'))));
+  drawSz();
   save.onclick = function () {
     var nm = name.value.trim();
-    var sz = custom ? sizes.map(function (z) { var pb = num(z.p), pa = num(z.a); return { l: String(z.l).trim(), p: pb || pa, a: pa || pb, d: Math.round(num(z.d)) }; }).filter(function (z) { return z.l && z.p > 0; }) : [];
+    var sz = cat.value!=='kb' ? p.sizes : custom ? sizes.map(function (z) { var pb = num(z.p), pa = num(z.a); return { l: String(z.l).trim(), p: pb || pa, a: pa || pb, d: Math.round(num(z.d)) }; }).filter(function (z) { return z.l && z.p > 0; }) : [];
     if (!nm) return toast('اكتب اسم القطعة');
-    if (custom && !sz.length) return toast('أضف حجماً واحداً على الأقل بسعر، أو ألغِ الأسعار الخاصة');
+    if (cat.value==='kb' && custom && !sz.length) return toast('أضف حجماً واحداً على الأقل بسعر، أو ألغِ الأسعار الخاصة');
     var cl = cols.map(function (c) { return { n: String(c.n).trim(), i: c.i.slice() }; }).filter(function (c) { return c.i.length; });
     var mkr = { g: cat.value === 'kb' ? grpSel.value : 's' };
     var xl = xs.filter(function (k) { return k !== cat.value && CATS[k]; });
@@ -753,7 +782,7 @@ function viewSettings() {
   sb.from('site_texts').select('value').eq('key', 'cfg_discount').maybeSingle().then(function (r) { if (r.data) globalDisc.value = Math.max(0, Math.min(90, num(r.data.value))); });
   body.appendChild(h('div', { class: 'card', style: 'width:100%;margin-bottom:14px' },
     h('h3', { style: 'color:var(--orange);font-size:20px' }, 'الخصم العام على المنتجات'),
-    h('small', { class: 'hint' }, 'تُحسب النسبة على السعر الأصلي لكل المنتجات، وتتجاهل السعر بعد الخصم اليدوي ما دام الخصم العام مفعّلاً. ضع 0 لإيقافه والعودة للأسعار اليدوية.'),
+    h('small', { class: 'hint' }, 'تُحسب النسبة على السعر الأصلي لكل المنتجات، بما فيها أسعار باقات السيارات، وتتجاهل السعر بعد الخصم اليدوي ما دام الخصم العام مفعّلاً. ضع 0 لإيقافه والعودة للأسعار اليدوية.'),
     h('label', { class: 'fld' }, h('span', null, 'نسبة الخصم (%)'), globalDisc),
     h('button', { class: 'btn', onclick: function () {
       var v = Math.max(0, Math.min(90, Math.round(num(globalDisc.value))));
@@ -761,35 +790,61 @@ function viewSettings() {
       sb.from('site_texts').upsert({ key: 'cfg_discount', value: String(v) }).then(function (r) { r.error ? fail(r.error) : toast(v ? 'تم تفعيل خصم ' + v + '% على المنتجات' : 'تم إيقاف الخصم العام'); });
     } }, 'حفظ نسبة الخصم')));
   // أكواد الخصم
-  var promoCode = h('input', { dir: 'ltr', maxlength: 40, placeholder: 'WELCOME20' });
+  var promoCode = h('input', { dir: 'ltr', maxlength: 40, placeholder: 'WEEK' });
   var promoPercent = h('input', { type: 'number', min: 1, max: 90, value: 20, step: 1 });
   var promoActive = h('input', { type: 'checkbox', checked: true, style: 'width:22px;min-height:22px' });
   var promoList = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
-  function loadPromos() {
-    promoList.textContent = 'جاري تحميل الأكواد...';
-    sb.from('promo_codes').select('*').order('created_at', { ascending: false }).then(function (r) {
-      promoList.textContent = '';
-      if (r.error) { promoList.appendChild(h('small', { class: 'hint' }, 'شغّل تحديث قاعدة البيانات المرفق لتفعيل أكواد الخصم.')); return; }
-      if (!(r.data || []).length) { promoList.appendChild(h('small', { class: 'hint' }, 'لا توجد أكواد بعد.')); return; }
-      r.data.forEach(function (c) {
-        promoList.appendChild(h('div', { class: 'row' },
-          h('div', { class: 'tx' }, h('b', { dir: 'ltr' }, c.code), h('small', null, c.percent + '% خصم · ' + (c.active ? 'مفعّل' : 'متوقف'))),
-          h('div', { class: 'acts' },
-            h('button', { class: 'btn sec sm', onclick: function () { sb.from('promo_codes').update({ active: !c.active }).eq('id', c.id).then(function (x) { x.error ? fail(x.error) : loadPromos(); }); } }, c.active ? 'إيقاف' : 'تفعيل'),
-            h('button', { class: 'btn red sm', onclick: function () { if (confirm('حذف الكود ' + c.code + '؟')) sb.from('promo_codes').delete().eq('id', c.id).then(function (x) { x.error ? fail(x.error) : loadPromos(); }); } }, 'حذف'))));
-      });
+  let legacy=[];
+  async function saveCode(code,percent,active) {
+    const key=await SJRules.promoKey(code);
+    const old=legacy.find(c=>c.code.toUpperCase()===code);
+    const result=old ? await sb.from('promo_codes').update({percent,active}).eq('code',old.code)
+      : await sb.from('site_texts').upsert({key,value:JSON.stringify({percent,active,hint:'•••'+(code.length>3?code.slice(-2):'')+' #'+key.slice(-4)})});
+    if(result.error) return fail(result.error);
+    try { localStorage.setItem(key,code); } catch {}
+    promoCode.value=''; toast('تم حفظ كود الخصم'); loadPromos();
+  }
+  async function loadPromos() {
+    promoList.textContent='جاري تحميل الأكواد...';
+    const [r,old]=await Promise.all([sb.from('site_texts').select('key,value').like('key','pc%'),sb.from('promo_codes').select('code,percent,active')]);
+    promoList.textContent='';
+    if(r.error) return fail(r.error);
+    legacy=old.data||[];
+    const codes=legacy.slice();
+    for(const row of r.data||[]) {
+      if(!/^pc[a-f0-9]{24}$/.test(row.key)) continue;
+      try {
+        const c=JSON.parse(row.value);
+        let code;
+        try {code=localStorage.getItem(row.key);} catch {}
+        codes.push({...c,key:row.key,code:code||c.hint});
+      } catch {}
+    }
+    if(!codes.length) promoList.textContent='لا توجد أكواد بعد.';
+    codes.forEach(c=>{
+      async function change(remove) {
+        if(remove && !confirm('حذف الكود '+c.code+'؟')) return;
+        const table=sb.from(c.key?'site_texts':'promo_codes');
+        const op=remove?table.delete():table.update(c.key?{value:JSON.stringify({percent:c.percent,hint:c.hint,active:!c.active})}:{active:!c.active});
+        const result=await op.eq(c.key?'key':'code',c.key||c.code);
+        if(result.error) return fail(result.error);
+        if(remove && c.key) try {localStorage.removeItem(c.key);} catch {}
+        loadPromos();
+      }
+      promoList.appendChild(h('div',{class:'row'},h('div',{class:'tx'},h('b',{dir:'ltr'},c.code),h('small',null,c.percent+'% · '+(c.active?'مفعّل':'متوقف'))),
+        h('div',{class:'acts'},h('button',{class:'btn sec sm',onclick:()=>change(false)},c.active?'إيقاف':'تفعيل'),h('button',{class:'btn red sm',onclick:()=>change(true)},'حذف'))));
     });
   }
   body.appendChild(h('div', { class: 'card', style: 'width:100%;margin-bottom:14px' },
     h('h3', { style: 'color:var(--orange);font-size:20px' }, 'أكواد البرومو'),
-    h('small', { class: 'hint' }, 'البرومو كود مستقل عن الخصم العام. عند استخدامه في السلة يحل محل الخصم العام ولا يتجمع معه.'),
+    h('small', { class: 'hint' }, 'خصم إضافي على السعر بعد الخصم العام أو اليدوي، بدون التوصيل. كود واحد للطلب. أي شخص معه الكود يقدر يستخدمه. احتفظ بالاسم، يظهر كاملاً على هذا المتصفح فقط للأكواد الجديدة.'),
     h('div', { class: 'g2' }, h('label', { class: 'fld' }, h('span', null, 'الكود'), promoCode), h('label', { class: 'fld' }, h('span', null, 'نسبة الخصم (%)'), promoPercent)),
     h('label', { style: 'display:flex;gap:8px;align-items:center' }, promoActive, 'الكود مفعّل'),
     h('button', { class: 'btn', onclick: function () {
       var code = promoCode.value.trim().toUpperCase(), pct = Math.round(num(promoPercent.value));
-      if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return toast('اكتب كوداً من 3 إلى 40 حرفاً أو رقماً');
+      if (!SJRules.valid(code)) return toast('اكتب حروفاً أو أرقاماً بدون مسافات');
       if (pct < 1 || pct > 90) return toast('النسبة يجب أن تكون بين 1 و90');
-      sb.from('promo_codes').upsert({ code: code, percent: pct, active: promoActive.checked }, { onConflict: 'code' }).then(function (r) { if (r.error) return fail(r.error); promoCode.value = ''; loadPromos(); toast('تم حفظ كود الخصم'); });
+      saveCode(code,pct,promoActive.checked).catch(fail);
     } }, 'إضافة / تحديث الكود'),
     promoList));
   loadPromos();
@@ -817,8 +872,8 @@ function viewSettings() {
   }
   drawPre(); getPre(function (x) { preRows = x.map(function (z) { return { l: z.l, p: z.p, a: z.a, d: z.d }; }); drawPre(); });
   body.appendChild(h('div', { class: 'card', style: 'width:100%;margin-bottom:14px' },
-    h('h3', { style: 'color:var(--orange);font-size:20px' }, 'الأسعار الثابتة للقطع'),
-    h('small', { style: 'opacity:.85' }, 'تُطبَّق تلقائياً على أي قطعة جديدة. تغيير هنا يغيّر كل القطع التي بدون أسعار خاصة.'),
+    h('h3', { style: 'color:var(--orange);font-size:20px' }, 'الأسعار الثابتة للكيبورد'),
+    h('small', { style: 'opacity:.85' }, 'تنطبق على سجاد الكيبورد بدون أسعار خاصة.'),
     preBox,
     h('button', { class: 'btn', onclick: function () {
       var v = preRows.map(function (z) { var pb = num(z.p), pa = num(z.a); return { l: String(z.l).trim(), p: pb || pa, a: pa || pb, d: Math.round(num(z.d)) }; }).filter(function (z) { return z.l && z.p > 0; });
