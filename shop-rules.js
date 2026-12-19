@@ -8,7 +8,28 @@ window.SJRules = (() => {
       return {l,raw:l,p,a,d:old?.d || defaults[Math.min(i,defaults.length-1)].d};
     });
   }
-  const cars = q => 100*Math.floor(q/4) + [0,40,70,110][q%4];
+  const key = cat => cat==='kb'?'cfg_sizes':'cfg_sizes_'+cat;
+  function rows(cat, config, kb) {
+    const car=cat==='car';
+    try {
+      const data=JSON.parse(config[key(cat)]);
+      if(Array.isArray(data)&&data.length&&data.every(z=>z && Number.isFinite(+z.p)&&+z.p>0&&
+        (car ? Number.isSafeInteger(+z.q)&&+z.q>0 : typeof z.l==='string'&&z.l.trim())) &&
+        (!car||data.some(z=>+z.q===1)))
+        return data.map(z=>({...z,p:+z.p,a:+z.a>0?+z.a:+z.p,d:+z.d||0,...(car?{q:+z.q}:{})}));
+    } catch {}
+    if(cat==='kb') return kb.map(z=>({...z}));
+    if(car) return [[1,40],[2,70],[4,100]].map(([q,p])=>({q,p,a:p,d:5}));
+    return fixed.map(([cm,p,a],i)=>({l:cm+' سم',p,a,d:[7,10,14,14][i]}));
+  }
+  function cars(q,packs=rows('car',{}),field='p'){
+    let total=0;
+    for(const pack of [...packs].sort((a,b)=>b.q-a.q)){
+      total+=Math.floor(q/pack.q)*pack[field];
+      q%=pack.q;
+    }
+    return Math.round(total*100)/100;
+  }
   function ordered(rows,value) {
     let ids;
     try { ids = JSON.parse(value); } catch { return rows; }
@@ -21,5 +42,5 @@ window.SJRules = (() => {
     return 'pc'+Array.from(new Uint8Array(digest).slice(0,12),v=>v.toString(16).padStart(2,'0')).join('');
   }
   const valid = code => /^[A-Z0-9_\-\u0621-\u063a\u0641-\u064a\u0660-\u0669]{1,40}$/.test(code);
-  return {sizes,cars,ordered,promoKey,valid};
+  return {key,rows,sizes,cars,ordered,promoKey,valid};
 })();
