@@ -360,7 +360,7 @@ function viewOrders() {
         h('ul', null, (o.items || []).map(function (it) { return h('li', null, it.name + ' · ' + it.size + ' · ×' + it.qty + ' · ' + it.price + ' د.أ'); })),
       o.mode === 'custom' ? null : h('div', null, 'المجموع: ', h('b', { style: 'font-weight:400;color:var(--orange)' }, o.total + ' د.أ'), ' · مدة التنفيذ: ' + o.days + ' أيام'),
       o.img ? h('div', { class: 'oimg' },
-        h('img', { src: signed[o.img] || '', alt: 'صورة الطلب', onclick: function () { lightbox(o); } }),
+        h('img', { loading: 'lazy', src: signed[o.img] || '', alt: 'صورة الطلب', onclick: function () { lightbox(o); } }),
         h('button', { class: 'btn sec sm', onclick: function () { dlImg(o); } }, 'تنزيل الصورة')) : null,
       h('div', { class: 'acts' }, o.status === 'approved' ? null : h('button', { class: 'btn sm', onclick: function () {
         sb.from('orders').update({ status: 'approved' }).eq('id', o.id).then(function (r) { if (r.error) fail(r.error); else { toast('تم قبول الطلب'); loadOrders(); } });
@@ -496,7 +496,7 @@ function viewProducts() {
         ondragstart:e=>e.dataTransfer.setData('application/x-product',String(index)),
         ondragover:e=>e.preventDefault(),
         ondrop:e=>{e.preventDefault(); const id=e.dataTransfer.getData('application/x-product'); if(id!=='') move(+id,index);} },
-        (p.imgs && p.imgs[0]) ? h('img', { class: 'th', src: p.imgs[0], alt: '' }) : h('div', { class: 'th' }, 'بدون صورة'),
+        (p.imgs && p.imgs[0]) ? h('img', { class: 'th', loading: 'lazy', src: p.imgs[0], alt: '' }) : h('div', { class: 'th' }, 'بدون صورة'),
         h('div', { class: 'tx' }, h('b', null, p.name), h('small', null, CATS[p.cat] + ((gm && gm.x && gm.x.length) ? ' + ' + gm.x.map(function (k) { return CATS[k]; }).join(' + ') : '') + (p.cat === 'kb' ? ' · ' + gl : '') + ((gm && gm.c && gm.c.length) ? ' · ' + (gm.c.length + 1) + ' ألوان' : '') + ' · ' + (p.cat!=='kb'&&!gm?.own?fixedInfo(p.cat):pr.length ? 'أسعار خاصة: ' + (lo === hi ? lo : lo + '–' + hi) + ' د.أ' : 'الأسعار الثابتة') + (p.active ? '' : ' · مخفي'))),
         h('div', { class: 'acts' },
           h('select',{'aria-label':'ترتيب '+p.name,style:'width:auto;max-width:120px;min-height:36px',onchange:e=>move(index,+e.target.value)},
@@ -690,7 +690,7 @@ function viewOffers() {
     arr.forEach(function (o, i) {
       function swap(j) { var b = arr[j]; if (!b) return; Promise.all([sb.from('offers').update({ sort: j }).eq('id', o.id), sb.from('offers').update({ sort: i }).eq('id', b.id)]).then(viewOffers); }
       list.appendChild(h('div', { class: 'row' + (o.active ? '' : ' off') },
-        o.img ? h('img', { class: 'th', src: o.img, alt: '' }) : h('div', { class: 'th' }, 'نص'),
+        o.img ? h('img', { class: 'th', loading: 'lazy', src: o.img, alt: '' }) : h('div', { class: 'th' }, 'نص'),
         h('div', { class: 'tx' }, h('b', null, (i + 1) + '. ' + (o.title || '(بدون عنوان)')), h('small', null, o.badge || o.body || '')),
         h('div', { class: 'acts' },
           h('button', { class: 'btn sec sm', title: 'للأعلى', onclick: function () { swap(i - 1); } }, '↑'),
@@ -756,7 +756,7 @@ function viewReviews() {
           h('div', { class: 'hd' }, h('b', { style: 'font-weight:400;font-size:19px' }, v.name), h('small', { class: 'hint' }, fmtDate(v.created_at))),
           h('div', { style: 'color:var(--orange);letter-spacing:2px' }, '★'.repeat(v.stars)),
           h('div', { style: 'white-space:pre-wrap' }, v.body),
-          v.img ? h('div', { class: 'oimg' }, h('img', { src: v.img, alt: 'صورة الرأي', onclick: function () { var d = h('div', { class: 'lb', onclick: function () { d.remove(); } }, h('img', { src: v.img, alt: '' })); document.body.appendChild(d); } })) : null,
+          v.img ? h('div', { class: 'oimg' }, h('img', { loading: 'lazy', src: v.img, alt: 'صورة الرأي', onclick: function () { var d = h('div', { class: 'lb', onclick: function () { d.remove(); } }, h('img', { src: v.img, alt: '' })); document.body.appendChild(d); } })) : null,
           h('div', { class: 'acts' },
             h('button', { class: 'btn sm', onclick: function () { sb.from('reviews').update({ pending: false, active: true, sort: 99 }).eq('id', v.id).then(function (r) { if (r.error) return fail(r.error); toast('تمت الموافقة ونُشر الرأي'); viewReviews(); }); } }, 'موافقة ونشر'),
             h('button', { class: 'btn red sm', onclick: function () { if (!confirm('رفض هذا الرأي وحذفه؟')) return; sb.from('reviews').delete().eq('id', v.id).then(function (r) { if (r.error) return fail(r.error); if (v.img) rmImg(v.img); viewReviews(); }); } }, 'رفض وحذف'))));
@@ -766,7 +766,7 @@ function viewReviews() {
     if (!arr.length) list.appendChild(h('div', { class: 'empty' }, 'لا توجد آراء منشورة بعد.'));
     arr.forEach(function (v, i) {
       function swap(j) { var b = arr[j]; if (!b) return; Promise.all([sb.from('reviews').update({ sort: j }).eq('id', v.id), sb.from('reviews').update({ sort: i }).eq('id', b.id)]).then(viewReviews); }
-      list.appendChild(h('div', { class: 'row' + (v.active ? '' : ' off') }, v.img ? h('img', { class: 'th', src: v.img, alt: '' }) : h('div', { class: 'th' }, 'نص'),
+      list.appendChild(h('div', { class: 'row' + (v.active ? '' : ' off') }, v.img ? h('img', { class: 'th', loading: 'lazy', src: v.img, alt: '' }) : h('div', { class: 'th' }, 'نص'),
         h('div', { class: 'tx' }, h('b', null, v.name || '(بدون اسم)'), h('small', null, '★'.repeat(v.stars) + (v.body ? ' · ' + v.body : ''))),
         h('div', { class: 'acts' },
           h('button', { class: 'btn sec sm', onclick: function () { swap(i - 1); } }, '↑'), h('button', { class: 'btn sec sm', onclick: function () { swap(i + 1); } }, '↓'),
