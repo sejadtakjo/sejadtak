@@ -1188,7 +1188,23 @@ class Component extends DCLogic {
     const wave = () => '';
     const stitchBox = '<svg class="sbx" aria-hidden="true"><rect class="stitch" x="1.5" y="1.5" rx="22" ry="22" fill="none" stroke="#F29A52" stroke-width="2" stroke-linecap="round"/></svg>';
     const cim = (p, ci) => (p.cols[ci || 0] || p.cols[0]).imgs;
-    const media = (p, i, alt, ci) => { const m = cim(p, ci); return m[i] ? '<img class="pimg" src="' + m[i] + '" alt="' + p.name + '">' : ''; };
+    // Request the original image only as its card approaches the viewport.
+    const railImages = 'IntersectionObserver' in window ? new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const img = entry.target;
+        observer.unobserve(img);
+        if (img.isConnected && img.dataset.railSrc) {
+          img.src = img.dataset.railSrc;
+          img.removeAttribute('data-rail-src');
+        }
+      }
+    }, { rootMargin: '650px 400px', scrollMargin: '0px 400px' }) : null;
+    const watchImages = rail => {
+      if (railImages) rail.querySelectorAll('img[data-rail-src]').forEach(img => railImages.observe(img));
+    };
+    const railAttr = railImages ? 'data-rail-src' : 'loading="lazy" src';
+    const media = (p, i, alt, ci, inRail) => { const m = cim(p, ci); return m[i] ? '<img class="pimg" ' + (inRail ? railAttr : 'src') + '="' + m[i] + '" alt="' + p.name + '">' : ''; };
 
     const cartCount = () => cart.reduce((a, it) => a + it.q, 0);
     const itemsTotal = items => items.reduce((a,it)=>a+Math.round(100*linePrice(it,items===cart ? appliedPromo : ord.promo)),0)/100;
@@ -1203,7 +1219,7 @@ class Component extends DCLogic {
       const on = fav.indexOf(p.id) > -1;
       return '<div class="tile">' +
         '<div class="sq" data-act="open" data-id="' + p.id + '" data-si="' + si + '" role="button" tabindex="0" aria-label="' + p.name + '">' +
-        '<svg class="ants" aria-hidden="true"><rect x="1" y="1" rx="19" ry="19" style="width:calc(100% - 2px);height:calc(100% - 2px)"/></svg>' + (hasD(p, si) ? '<span class="dsc">' + discountPercent(p, si) + '% خصم</span>' : '') + media(p, 0) + '</div>' +
+        '<svg class="ants" aria-hidden="true"><rect x="1" y="1" rx="19" ry="19" style="width:calc(100% - 2px);height:calc(100% - 2px)"/></svg>' + (hasD(p, si) ? '<span class="dsc">' + discountPercent(p, si) + '% خصم</span>' : '') + media(p, 0, null, undefined, true) + '</div>' +
         '<div class="nmbox" data-act="open" data-id="' + p.id + '" data-si="' + si + '">' + p.name + '</div>' +
         '<div class="prow"><div class="pr2">' +
         (hasD(p, si) ? '<s class="pold">' + fmt(originalPrice(p, si)) + ' د.أ</s>' : '') +
@@ -1238,6 +1254,7 @@ class Component extends DCLogic {
             return;
           }
           r.innerHTML = list.length ? list.map(tile).join('') : ((cfgOn && !cd) ? '' : '<div class="soon">' + T('قريباً') + '</div>');
+          watchImages(r);
         }
       });
       paintReviews();
@@ -1253,7 +1270,8 @@ class Component extends DCLogic {
       if (has && (!cfgOn || !cd || r.getAttribute('data-done') === '1')) return;
       if (cfgOn && cd) r.setAttribute('data-done', '1');
       const rv = (cfgOn && cd && cd.reviews) || [];
-      r.innerHTML = rv.map(v => '<div class="tile"><div class="sq" style="cursor:default">' + (v.img ? '<img class="pimg" src="' + v.img + '" alt="' + v.name + '">' : '<div class="rvq">' + v.text + '</div>') + '</div><div class="cap"><span>' + v.name + '</span><span class="pr" style="color:#F29A52;letter-spacing:2px">' + '\u2605'.repeat(v.stars) + '</span></div>' + (v.img && v.text ? '<div class="rvtxt">' + v.text + '</div>' : '') + '</div>').join('') + addTile();
+      r.innerHTML = rv.map(v => '<div class="tile"><div class="sq" style="cursor:default">' + (v.img ? '<img class="pimg" ' + railAttr + '="' + v.img + '" alt="' + v.name + '">' : '<div class="rvq">' + v.text + '</div>') + '</div><div class="cap"><span>' + v.name + '</span><span class="pr" style="color:#F29A52;letter-spacing:2px">' + '\u2605'.repeat(v.stars) + '</span></div>' + (v.img && v.text ? '<div class="rvtxt">' + v.text + '</div>' : '') + '</div>').join('') + addTile();
+      watchImages(r);
     };
 
     /* ---------- النوافذ ---------- */
@@ -1624,7 +1642,7 @@ class Component extends DCLogic {
         case 'kbsz': {
           kbSz = t.getAttribute('data-v') === 'l' ? 'l' : 's';
           $$('[data-act="kbsz"]').forEach(b => { const on = b.getAttribute('data-v') === kbSz; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-          const r = $('[data-rail="kb"]'); if (r) { r.innerHTML = ''; paintRails(); r.scrollLeft = 0; }
+          const r = $('[data-rail="kb"]'); if (r) { if (railImages) r.querySelectorAll('img[data-rail-src]').forEach(img => railImages.unobserve(img)); r.innerHTML = ''; paintRails(); r.scrollLeft = 0; }
           break;
         }
         case 'fav': toggleFav(id); if (openKey === 'P') renderP(false, false); break;
@@ -1730,6 +1748,7 @@ class Component extends DCLogic {
     setTabs();
     this._rIv = setInterval(() => { paintRails(); badges(); setTabs(); }, 1500);
     this._shopOff = () => {
+      if (railImages) railImages.disconnect();
       clearInterval(this._rIv);
       window.removeEventListener('scroll', onScroll);
       doc.removeEventListener('click', onClick);
