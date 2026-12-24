@@ -1199,7 +1199,7 @@ class Component extends DCLogic {
           img.removeAttribute('data-rail-src');
         }
       }
-    }, { rootMargin: '650px 400px', scrollMargin: '0px 400px' }) : null;
+    }, { rootMargin: '240px 180px', scrollMargin: '0px 180px' }) : null;
     const watchImages = rail => {
       if (railImages) rail.querySelectorAll('img[data-rail-src]').forEach(img => railImages.observe(img));
     };
@@ -1371,7 +1371,7 @@ class Component extends DCLogic {
       let colsH = '';
       if (p.cols.length > 1) {
         colsH = '<div class="cols" role="group" aria-label="' + T('اللون') + '">';
-        p.cols.forEach((c, i) => { colsH += '<button type="button" class="col' + (i === ps.ci ? ' on' : '') + '" data-act="color" data-i="' + i + '" aria-pressed="' + (i === ps.ci) + '" title="' + c.n + '"><img src="' + c.imgs[0] + '" alt="' + c.n + '"><small>' + c.n + '</small></button>'; });
+        p.cols.forEach((c, i) => { colsH += '<button type="button" class="col' + (i === ps.ci ? ' on' : '') + '" data-act="color" data-i="' + i + '" aria-pressed="' + (i === ps.ci) + '" title="' + c.n + '"><img loading="lazy" src="' + c.imgs[0] + '" alt="' + c.n + '"><small>' + c.n + '</small></button>'; });
         colsH += '</div>';
       }
       pn('P').innerHTML =
@@ -1802,7 +1802,7 @@ class Component extends DCLogic {
       '<svg style="bottom:30px;inset-inline-end:-30px" width="170" height="170" viewBox="0 0 160 160"><path class="pulse" d="M80 8 L152 80 L80 152 L8 80 Z" fill="none" stroke="#F2E8D5" stroke-width="3"/><path class="pulse" d="M80 38 L122 80 L80 122 L38 80 Z" fill="none" stroke="#F29A52" stroke-width="3" style="animation-delay:.6s"/></svg>' +
       '<svg style="top:46%;inset-inline-start:-10px" width="150" height="24" viewBox="0 0 260 30"><path class="stitch" d="M4 15 Q24 -3 44 15 T84 15 T124 15 T164 15 T204 15 T244 15" fill="none" stroke="#F2E8D5" stroke-width="3" stroke-linecap="round"/></svg></div>';
     const slides = OFFERS.map((o, i) => {
-      if (o.img) return '<div class="ofsl" data-i="' + i + '"><img class="ofimg" src="' + o.img + '" alt="' + (o.title || 'عرض') + '">' +
+      if (o.img) return '<div class="ofsl" data-i="' + i + '"><img class="ofimg" data-offer-src="' + o.img + '" alt="' + (o.title || 'عرض') + '">' +
         (o.cta ? '<button type="button" class="bt pri" style="position:absolute;bottom:60px;z-index:3" data-of="' + o.act + '">' + o.cta + '</button>' : '') + '</div>';
       return '<div class="ofsl" data-i="' + i + '">' + bg +
         '<span class="ofk">' + o.k + '</span><h2 class="oft">' + o.title + '</h2>' + wave +
@@ -1835,6 +1835,11 @@ class Component extends DCLogic {
     let cur = 0;
     const show = i => {
       cur = (i + n) % n;
+      const picture = track.querySelector('.ofsl[data-i="' + cur + '"] img[data-offer-src]');
+      if (picture) {
+        picture.src = picture.dataset.offerSrc;
+        picture.removeAttribute('data-offer-src');
+      }
       track.style.transform = 'translateX(' + (-100 * cur) + '%)';
       Array.from(el.querySelectorAll('.ofsl')).forEach(s => s.classList.toggle('act', +s.getAttribute('data-i') === cur));
       Array.from(el.querySelectorAll('.gd')).forEach(d => d.classList.toggle('on', +d.getAttribute('data-ofd') === cur));
