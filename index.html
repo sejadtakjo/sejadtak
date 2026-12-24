@@ -363,6 +363,9 @@ html body *{font-weight:400!important}
 .addrv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#2B2312;outline:2px dashed #E8863A;outline-offset:-12px}
 .addrv b{font-size:clamp(18px,2.2vw,24px);font-weight:400}
 .addrv span{font-size:14px;color:#6B5440;padding:0 14px;line-height:1.5}
+.rail .sj-inquiry{flex:0 0 clamp(165px,46vw,265px);box-sizing:border-box;justify-content:space-between;gap:16px;background:#35271f;color:#fff3de;border:1px dashed #e8863a;border-radius:16px;padding:18px 14px;text-decoration:none;text-align:center;font-size:18px;font-weight:700;overflow-wrap:anywhere;line-height:1.5}
+.sj-inquiry span{display:block;background:#f4a156;color:#302013;font-size:14px;padding:8px;border-radius:10px}
+.sj-inquiry:hover,.sj-inquiry:focus-visible{outline:2px solid #f4a156}
 .soon{padding:40px 24px;color:#E4D6B8;font-size:20px;white-space:nowrap}
 </style>
 
@@ -1228,11 +1231,34 @@ class Component extends DCLogic {
         '<button type="button" class="ib add" data-act="add" data-id="' + p.id + '" aria-label="أضف إلى السلة">' + I.cartAdd + '</button>' +
         '</div></div>';
     };
+    // Public names only, for inquiries during the current service restriction.
+    const backupNames = [["ديدبول&وولفرين",["kb"],"l"],["سبايدرمان 🕸️❤️",["kb"],"l"],["مونستر💚",["kb"],"b"],["باتمان💜",["kb"],"b"],["جينجر💜",["kb"],"l"],["F1❤️",["kb"],"l"],["دوتا2❤️",["kb"],"l"],["MPower💙🤍",["kb"],"b"],["باتمان🤍",["kb"],"b"],["ريال مدريد💙🤍",["kb"],"l"],["برشلونة❤️💙",["kb"],"l"],["قارء العقول🧠😈",["kb"],"l"],["ستيتش💙",["kb"],"l"],["بروك💀💛",["kb"],"l"],["لوفي☠️🖤",["kb"],"l"],["كيربي🩷",["kb"],"l"],["وشاح دوم 💚",["wall","floor"],"s"],["Doctor Doom eyes 👁️",["wall","floor"],"s"],["Wasted",["floor"],"s"],["Zoro skull☠️💚",["floor","wall"],"s"],["Neymar🇧🇷💛",["wall"],"s"],["هيلو كيتي💜",["kb"],"l"],["هيلو كيتي❤️",["kb"],"l"],["بوكيمون❤️🤍",["kb"],"b"],["باتمان🖤",["kb"],"b"],["دوناتيلو🐢💜",["kb"],"b"],["دعاسة مونتسر🤍",["car"],"s"],["دعاسة مرسيدس❤️‍🔥",["car"],"s"],["Mpower💙🤍",["car"],"s"],["عين الشارينغان❤️",["car"],"s"],["رافاييل🐢❤️",["kb"],"b"],["ليوناردو🐢💙",["kb"],"b"],["SpiderMan🕸️❤️",["floor"],"s"],["سكينة الشبح👻🔪",["floor"],"s"],["فلسطين🇵🇸",["wall"],"s"],["Messi T-shirt❤️",["wall"],"s"],["اوفيرا🤎",["wall"],"s"],["غومو غومو نو مي💜",["floor"],"s"],["بيكا الشتاء",["floor"],"s"],["ريال مدريد🤍💙",["floor","wall"],"s"],["سكينة البط🐥🔪",["floor"],"s"],["باريس سان جيرمان💙",["wall","floor"],"s"],["برشلونة💛❤️",["floor","wall"],"s"],["بصمة قط🐈🤍",["floor"],"s"],["SpiderMan🕸️🖤",["wall"],"s"],["Genger x Skull 💀💜",["floor","wall"],"s"]];
+    const showInquiries = (rail,cat) => {
+      const label = {kb: 'سجاد كيبورد ' + (kbSz === 'l' ? 'كبير' : 'صغير'), car:'سجاد سيارات', wall:'سجاد حائط', floor:'سجاد أرضيات'}[cat];
+      for (const [name,categories,group] of backupNames) {
+        if (!categories.includes(cat) || (cat === 'kb' && group !== 'b' && group !== kbSz)) continue;
+        const link = document.createElement('a');
+        link.className = 'tile sj-inquiry';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.href = waLink('مرحبا سجادتك، ممكن صورة وسعر ' + name + ' (' + label + ') وهل هي متوفرة؟');
+        const title = document.createElement('bdi');
+        title.textContent = name;
+        const action = document.createElement('span');
+        action.textContent = 'اطلب الصورة والسعر على واتساب';
+        link.append(title,action);
+        rail.appendChild(link);
+      }
+    };
     const paintRails = () => {
       $$('[data-rail]').forEach(r => {
         if (r.childElementCount === 0) {
           const c = r.getAttribute('data-rail');
           const list = P.filter(p => p.cat === c && (c !== 'kb' || p.grp === 'b' || p.grp === kbSz));
+          if (cd && cd.fail === 402 && Date.now() < Date.parse('2027-01-09T00:00:00+03:00')) {
+            showInquiries(r,c);
+            if (r.childElementCount) return;
+          }
           if (cd && cd.fail) {
             const box = document.createElement('div');
             box.className = 'soon';
