@@ -35,3 +35,6 @@ shop=shop.replace('<body>', '<body><div id="sj-preview" style="position:fixed;bo
       const permission=await fetch('/api/session',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
       if(!permission?.session) return toast('نسخة تجريبية، الطلبات متوقفة');`);
 write('dist/index.html',shop);
+
+admin=admin.replace('if (!r.data.session) return loginView();', "if (!r.data.session) return loginView(r.error ? 'تعذّر الاتصال بخدمة الإدارة.' : r.data.setupError);");
+write('dist/admin.html',admin);
