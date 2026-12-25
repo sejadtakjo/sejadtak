@@ -1,0 +1,220 @@
+const json=(v,status=200,headers={})=>Response.json(v,{status,headers:{'Cache-Control':'no-store',...headers}});
+function ensure(ok,status=400){if(!ok)throw new Response('Unavailable',{status})}
+const cents=v=>Math.round(v*100);
+const fields={
+ products:'name cat disc sizes imgs active sort stock',
+ offers:'kicker title badge body cta act img active sort',
+ reviews:'stars name body img active pending sort',
+ site_texts:'key value updated_at',
+ promo_codes:'code percent active',
+ orders:'status'
+};
+const decode=r=>{
+ for(const k of ['sizes','imgs','items'])if(typeof r[k]==='string')r[k]=JSON.parse(r[k]);
+ for(const k of ['active','pending'])if(k in r)r[k]=!!r[k];
+ return r;
+};
+async function list(db,sql,...args){return (await db.prepare(sql).bind(...args).all()).results.map(decode)}
+async function manage(db,q){
+ const t=q.table;ensure(Object.hasOwn(fields,t));
+ const key=t==='site_texts'?'key':t==='promo_codes'?'code':'id';
+ const filter=q.filters||[],args=[],clauses=[];
+ for(const f of filter){
+  ensure([key,'pending'].includes(f.key));
+  if(f.type==='eq'){clauses.push(f.key+'=?');args.push(f.value)}
+  else if(f.type==='in'){clauses.push(f.key+' IN (SELECT value FROM json_each(?))');args.push(JSON.stringify(f.value))}
+  else if(f.type==='like'){clauses.push(f.key+' LIKE ?');args.push(f.value)}
+  else ensure(false)
+ }
+ const where=clauses.length?' WHERE '+clauses.join(' AND '):'';
+ if(q.op==='select'){
+  const order=t==='orders'?' ORDER BY created_at DESC,rowid DESC LIMIT 200': ['products','offers','reviews'].includes(t)?' ORDER BY sort,created_at':'';
+  const data=await list(db,'SELECT * FROM '+t+where+order,...args);
+  return json(q.single?data[0]||null:data)
+ }
+ const row=q.values||{},cols=Object.keys(row);
+ ensure(cols.every(k=>fields[t].split(' ').includes(k)));
+ if('stock' in row)ensure(row.stock===null||Number.isSafeInteger(row.stock)&&row.stock>=0);
+ if('status' in row)ensure(['new','approved','doing','done','cancel'].includes(row.status));
+ const values=cols.map(k=>['sizes','imgs'].includes(k)?JSON.stringify(row[k]):row[k]);
+ if(['delete','update'].includes(q.op)){
+  ensure(filter.some(f=>f.key===key&&f.type==='eq'));
+  if(q.op==='delete')await db.prepare('DELETE FROM '+t+where).bind(...args).run();
+  else await db.prepare('UPDATE '+t+' SET '+cols.map(k=>k+'=?').join(',')+where).bind(...values,...args).run();
+ }else{
+  ensure(['insert','upsert'].includes(q.op)&&t!=='orders');
+  if(key==='id'){cols.push('id');values.push(crypto.randomUUID())}
+  let sql='INSERT INTO '+t+' ('+cols.join(',')+') VALUES ('+cols.map(()=>'?').join(',')+')';
+  if(q.op==='upsert'){ensure(t==='site_texts');sql+=' ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP'}
+  await db.prepare(sql).bind(...values).run();
+ }
+ return json(true)
+}
+async function stats(db,q){
+ if(q.op==='is_admin')return json(true);
+ if(q.op==='admin_cart_now'){
+  const rows=await list(db,`WITH last AS (SELECT *,row_number() OVER(PARTITION BY vid,pid ORDER BY rowid DESC) AS rn FROM events WHERE created_at>datetime('now','-30 minutes') AND type='cart' AND label LIKE '@%') SELECT substr(label,2) AS name,vid,secs FROM last WHERE rn=1 AND secs>0`);
+  const groups=new Map();let pieces=0;
+  for(const {name,secs} of rows){const g=groups.get(name)||{name,pieces:0,people:0};g.pieces+=secs;pieces+=secs;g.people++;groups.set(name,g)}
+  return json({people:new Set(rows.map(r=>r.vid)).size,pieces,items:[...groups.values()]})
+ }
+ ensure(q.op==='admin_stats');
+ const days=Math.min(365,Math.max(1,Number(q.days)||7)),common=" FROM events WHERE created_at>=datetime('now',?) ";
+ const read=(select,tail='')=>list(db,'SELECT '+select+common+tail,'-'+days+' days');
+ const [[base],[times],hours,daily,products]=await Promise.all([
+ read("count(distinct vid) visitors,count(distinct sid) sessions,count(case when type='product' then 1 end) product_views,count(case when type='cart' and label NOT LIKE '@%' then 1 end) cart_adds"),
+ list(db,"SELECT count(*) timed_sessions,avg(s) avg_secs,max(s) max_secs FROM (SELECT max(secs) s"+common+" AND type='time' GROUP BY sid)",'-'+days+' days'),
+ read("CAST(strftime('%H',created_at,'+3 hours') AS INTEGER) h,count(*) n","AND type='visit' GROUP BY h"),
+ read("date(created_at,'+3 hours') d,count(*) n","AND type='visit' GROUP BY d ORDER BY d"),
+ read("label name,sum(type='product') views,count(distinct CASE WHEN type='product' THEN vid END) uniq,sum(type='cart') carts","AND type IN ('product','cart') AND label NOT LIKE '@%' GROUP BY label ORDER BY views DESC LIMIT 100")
+ ]);
+ return json({...base,...times,hours,daily,products})
+}
+async function order(db,v){
+ ensure(/^[a-f0-9-]{36}$/.test(v.requestId)&&['cart','single','custom'].includes(v.mode));
+ ensure(['name','phone','address'].every(k=>typeof v[k]==='string'&&v[k].trim()&&v[k].length<=500));
+ ensure(v.phone.replace(/[^0-9٠-٩]/g,'').length>=8&&['in','out'].includes(v.zone));
+ const custom=v.mode==='custom';
+ ensure(Array.isArray(v.items)&&v.items.length<=60&&(custom?v.items.length===0:v.items.length>0));
+ if(custom)ensure(v.img&&/^[a-z0-9]+\.jpg$/.test(v.img)&&await db.prepare('SELECT 1 FROM media WHERE key=?').bind('order-images/'+v.img).first());
+ const cfg=Object.fromEntries((await list(db,"SELECT key,value FROM site_texts WHERE key LIKE 'cfg_%'")).map(r=>[r.key,r.value]));
+ const ship=JSON.parse(cfg.cfg_ship||'{"in":1.5,"out":2}')[v.zone];
+ const discount=+cfg.cfg_discount||0;
+ let promo=0;
+ if(v.code){
+  ensure(rules.valid(v.code));
+  const raw=await db.prepare('SELECT value FROM site_texts WHERE key=?').bind(await rules.promoKey(v.code)).first();
+  const c=raw?JSON.parse(raw.value):await db.prepare('SELECT * FROM promo_codes WHERE code=?').bind(v.code).first();
+  ensure(c?.active&&+c.percent>0&&+c.percent<=90,409);promo=+c.percent
+ }
+ const products=await list(db,'SELECT * FROM products WHERE active=1 AND id IN (SELECT value FROM json_each(?))',JSON.stringify(v.items.map(i=>i.product_id)));
+ let total=custom?0:cents(ship),days=0;
+ const items=v.items.map(i=>{
+  const p=products.find(p=>p.id===i.product_id),cat=i.category,q=i.qty;
+  ensure(p&&Number.isInteger(q)&&q>0&&q<=20&&Number.isInteger(i.si)&&i.si>=0,409);
+  const m=p.sizes.find(z=>z.g)||{},primary=cat===p.cat;
+  ensure(primary||m.x?.includes(cat),409);
+  const prev=primary?p.sizes.filter(z=>!z.g&&(z.a>0||z.p>0)):[];
+  let rows=rules.rows(cat,cfg,[{l:'صغير',p:15,a:10,d:5},{l:'كبير',p:20,a:15,d:5}]);
+  if(cat==='kb'){
+   if(prev.length)rows=prev;
+   else if(m.g!=='b')rows=[rows[m.g==='l'&&rows.length>1?1:0]];
+  }else if(m.own&&prev.length&&(cat!=='car'||prev.some(z=>z.q===1)))rows=prev;
+  if(cat==='car')rows.sort((a,b)=>a.q-b.q);
+  const z=rows[i.si];ensure(z&&(cat!=='car'||i.si===0),409);
+  const price=cat==='car'?(discount?Math.round(rules.cars(q,rows)*(100-discount))/100:rules.cars(q,rows,'a')):(discount?Math.round((z.p||z.a)*(100-discount))/100:z.a>0?+z.a:Math.round(z.p*(100-p.disc))/100)*q;
+  const amount=Math.round(price*(100-promo));
+  ensure(amount===cents(i.price)&&amount>0,409);
+  const color=i.ci?m.c?.[i.ci-1]?.n:m.n0;
+  const size=(cat==='car'?'سجاد سيارات':z.l)+(color?' - '+color:'')+(promo?' · '+v.code+' '+promo+'%':'');
+  total+=amount;days=Math.max(days,+z.d||0);
+  return {product_id:p.id,name:p.name,size,qty:q,price:amount/100}
+ });
+ ensure(total===cents(v.total),409);
+ const area=(v.zone==='in'?'عمان':'خارج عمان')+' (توصيل '+ship+' د.أ)';
+ await db.prepare("INSERT INTO orders(id,name,phone,area,address,mode,items,total,days,img,status) VALUES(?,?,?,?,?,?,?,?,?,?,'new') ON CONFLICT(id) DO NOTHING").bind(v.requestId,v.name,v.phone,area,v.address,v.mode,JSON.stringify(items),total/100,days,custom?v.img:null).run();
+ return json(true)
+}
+async function handle(req,env){
+ const u=new URL(req.url),path=u.pathname,db=env.DB,post=req.method==='POST',get=req.method==='GET';
+ if(!/^\/(api|rest|storage)\//.test(path))return env.ASSETS.fetch(req);
+ ensure(get||post,405);
+ if(post)ensure(req.headers.get('Origin')===u.origin,403);
+ ensure(db,503);
+ const data=async()=>{ensure(req.headers.get('Content-Type')?.startsWith('application/json')&&Number(req.headers.get('content-length'))<200000);return req.json()};
+ const token=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-sj=([0-9a-f-]{36})(?:;|$)/)?.[1];
+ const session=async()=>!!(token&&await db.prepare('SELECT 1 FROM sessions WHERE token=? AND expires>?').bind(token,Date.now()).first());
+ const setCookie=(id,age)=>json({session:!!id},200,{'Set-Cookie':'__Host-sj='+id+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age});
+ if(path==='/api/session'&&get)return json({session:await session()});
+ if(path==='/api/login'&&post){
+  ensure(env.ADMIN_PASSWORD?.length>=16&&env.ADMIN_EMAIL,503);
+  const {email,password}=await data(),now=Date.now();
+  const ip=req.headers.get('CF-Connecting-IP')||'unknown';
+  await db.batch([db.prepare('DELETE FROM attempts WHERE expiry<?').bind(now),db.prepare('DELETE FROM sessions WHERE expires<?').bind(now)]);
+  const rate=await db.prepare('INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET n=n+1 RETURNING n').bind(ip,now+60000).first();
+  ensure(rate.n<=6,429);
+  const hash=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  ensure(typeof password==='string'&&email?.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()&&crypto.subtle.timingSafeEqual(await hash(password),await hash(env.ADMIN_PASSWORD)),403);
+  const id=crypto.randomUUID();
+  await db.prepare('INSERT INTO sessions VALUES (?,?)').bind(id,now+3600000).run();
+  return setCookie(id,3600)
+ }
+ if(path==='/api/logout'&&post){
+  if(token)await db.prepare('DELETE FROM sessions WHERE token=?').bind(token).run();
+  return setCookie('',0)
+ }
+ if(path.startsWith('/api/')){
+  ensure(post&&await session(),403);
+  const q=await data();
+  if(path==='/api/manage')return manage(db,q);
+  if(path==='/api/rpc')return stats(db,q);
+  if(path==='/api/remove'){
+   ensure(['images','order-images'].includes(q.bucket)&&Array.isArray(q.paths));
+   for(const key of q.paths){
+    ensure(/^[a-zA-Z0-9._/-]+$/.test(key)&&!key.includes('..'));
+    await env.IMAGES.delete(q.bucket+'/'+key);
+    await db.prepare('DELETE FROM media WHERE key=?').bind(q.bucket+'/'+key).run()
+   }return json(true)
+  }
+  ensure(false,404)
+ }
+ if(get&&path.startsWith('/rest/v1/')){
+  const t=path.slice(9),params=u.searchParams;
+  if(t==='products'||t==='offers'||t==='reviews'){
+   const rows=await list(db,'SELECT * FROM '+t+' WHERE active=1'+(t==='reviews'?' AND pending=0':'')+' ORDER BY sort,created_at');
+   return json(rows)
+  }
+  if(t==='site_texts'){
+   const k=params.get('key')?.slice(3);
+   if(k){ensure(/^pc[a-f0-9]{24}$/.test(k));return json(await list(db,'SELECT value FROM site_texts WHERE key=?',k))}
+   return json(await list(db,"SELECT key,value FROM site_texts WHERE key NOT LIKE 'pc%'"))
+  }
+  if(t==='promo_codes')return json(await list(db,'SELECT percent,active FROM promo_codes WHERE code=?',params.get('code')?.slice(3)||''));
+  ensure(false,404)
+ }
+ if(post&&env.STORE_LIVE!=='yes')ensure(await session(),403);
+ const storage=path.match(/^\/storage\/v1\/object\/(public\/)?(images|order-images)\/([\w-]+(?:\/[\w-]+)?\.(?:jpg|jpeg|png|webp))$/);
+ if(storage){
+  const [,pub,bucket,file]=storage,key=bucket+'/'+file;
+  ensure(env.IMAGES,503);
+  if(get&&pub){
+   const priv=bucket==='order-images';
+   if(priv)ensure(await session(),403);
+   if(!priv&&file.startsWith('reviews/')&&!await session())ensure(await db.prepare('SELECT 1 FROM reviews WHERE active=1 AND pending=0 AND img=?').bind(u.href).first(),404);
+   const obj=await env.IMAGES.get(key);ensure(obj,404);
+   return new Response(obj.body,{headers:{'Content-Type':obj.httpMetadata?.contentType||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':priv?'private,no-store':'public,max-age=86400'}})
+  }
+  ensure(post&&!pub);
+  if(bucket==='images'&&!file.startsWith('reviews/'))ensure(await session(),403);
+  const type=req.headers.get('Content-Type'),size=Number(req.headers.get('Content-Length'));
+  ensure(size>0&&size<=5242880&&['image/png','image/jpeg','image/webp'].includes(type));
+  const bytes=await req.arrayBuffer(),v=new DataView(bytes);
+  ensure(bytes.byteLength>=12&&(type==='image/jpeg'?v.getUint16(0)===0xffd8:type==='image/png'?v.getUint32(0)===0x89504e47:v.getUint32(0)===0x52494646&&v.getUint32(8)===0x57454250));
+  ensure(await env.IMAGES.put(key,bytes,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:type}}),409);
+  await db.prepare('INSERT OR IGNORE INTO media(key) VALUES(?)').bind(key).run();
+  return json(true)
+ }
+ if(post&&path.startsWith('/rest/v1/')){
+  const o=await data();
+  if(path.endsWith('/orders'))return order(db,o);
+  if(path.endsWith('/events')){
+   ensure(['visit','product','time','cart'].includes(o.type));
+   await db.prepare('INSERT INTO events(type,sid,vid,pid,label,secs) VALUES(?,?,?,?,?,?)').bind(o.type,...['sid','vid','pid','label'].map(k=>String(o[k]||'').slice(0,120)),Math.min(86400,Math.max(0,o.secs|0))).run();
+   return json(true)
+  }
+  if(path.endsWith('/reviews')){
+   ensure(!o.img||o.img.startsWith(u.origin+'/storage/v1/object/public/images/reviews/'));
+   await db.prepare('INSERT INTO reviews(id,body,name,stars,img,active,pending) VALUES(?,?,?,?,?,0,1)').bind(crypto.randomUUID(),String(o.body||'').slice(0,1000),String(o.name||'').slice(0,90),Math.min(5,Math.max(1,o.stars|0)),o.img||'').run();
+   return json(true)
+  }
+ }
+ ensure(false,404)
+}
+export default {async fetch(req,env){
+ try{return await handle(req,env)}
+ catch(e){
+  if(e instanceof Response)return e;
+  if(/insufficient_stock|invalid_order_items|cancelled/.test(e.message))return json({error:'conflict'},409);
+  return json({error:'request_failed'},500)
+ }
+}};
