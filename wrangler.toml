@@ -1,0 +1,12 @@
+name = "sejadtak-stage"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sejadtak-store"
+database_id = "b54d968d-e085-4d65-8b1b-07c07ecc545b"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "sejadtak-products"
