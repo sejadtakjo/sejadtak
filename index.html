@@ -1603,7 +1603,7 @@ class Component extends DCLogic {
           return;
         }
         for (const it of ord.items) for(const p of P) if(p.stock!=null && stockKey(p)===stockKey(PM[it.id])) p.stock=Math.max(0,p.stock-it.q);
-      $('[data-rail]').forEach(r=>r.replaceChildren());paintRails();
+      doc.querySelectorAll('[data-rail]').forEach(r=>r.replaceChildren());paintRails();
       if (ord.mode === 'cart') { cart = []; appliedPromo = null; save('sj_cart', cart); badges(); }
         const first = this.esc(full.name.split(/\s+/)[0]);
         pn('O').innerHTML = stitchBox +
