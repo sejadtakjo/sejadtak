@@ -497,7 +497,7 @@ function viewProducts() {
         ondragover:e=>e.preventDefault(),
         ondrop:e=>{e.preventDefault(); const id=e.dataTransfer.getData('application/x-product'); if(id!=='') move(+id,index);} },
         (p.imgs && p.imgs[0]) ? h('img', { class: 'th', loading: 'lazy', src: p.imgs[0], alt: '' }) : h('div', { class: 'th' }, 'بدون صورة'),
-        h('div', { class: 'tx' }, h('b', null, p.name), h('small', null, CATS[p.cat] + ((gm && gm.x && gm.x.length) ? ' + ' + gm.x.map(function (k) { return CATS[k]; }).join(' + ') : '') + (p.cat === 'kb' ? ' · ' + gl : '') + ((gm && gm.c && gm.c.length) ? ' · ' + (gm.c.length + 1) + ' ألوان' : '') + ' · ' + (p.cat!=='kb'&&!gm?.own?fixedInfo(p.cat):pr.length ? 'أسعار خاصة: ' + (lo === hi ? lo : lo + '–' + hi) + ' د.أ' : 'الأسعار الثابتة') + (p.active ? '' : ' · مخفي'))),
+        h('div', { class: 'tx' }, h('b', null, p.name + (p.stock == null ? '' : p.stock===0 ? ' · نفدت الكمية' : p.stock===1 ? ' · آخر قطعة' : ' · المتوفر ' + p.stock)), h('small', null, CATS[p.cat] + ((gm && gm.x && gm.x.length) ? ' + ' + gm.x.map(function (k) { return CATS[k]; }).join(' + ') : '') + (p.cat === 'kb' ? ' · ' + gl : '') + ((gm && gm.c && gm.c.length) ? ' · ' + (gm.c.length + 1) + ' ألوان' : '') + ' · ' + (p.cat!=='kb'&&!gm?.own?fixedInfo(p.cat):pr.length ? 'أسعار خاصة: ' + (lo === hi ? lo : lo + '–' + hi) + ' د.أ' : 'الأسعار الثابتة') + (p.active ? '' : ' · مخفي'))),
         h('div', { class: 'acts' },
           h('select',{'aria-label':'ترتيب '+p.name,style:'width:auto;max-width:120px;min-height:36px',onchange:e=>move(index,+e.target.value)},
             rows.map((_,i)=>h('option',{value:i,selected:i===index},(i+1)+(i===0?' · الأول':i===rows.length-1?' · الأخير':'')))),
@@ -548,6 +548,7 @@ function editProduct(p) {
   var cat = h('select', null, Object.keys(CATS).map(function (k) { return h('option', { value: k, selected: p.cat === k }, CATS[k]); }));
   var sort = h('input', { type: 'number', inputmode: 'numeric', value: p.sort || 0 });
   var active = h('input', { type: 'checkbox', checked: !!p.active, style: 'width:22px;min-height:22px' });
+  var stockInput = h('input',{type:'number',min:0,step:1,inputmode:'numeric',placeholder:'اتركه فارغاً لعدم تحديد الكمية',value:p.stock == null ? '' : p.stock});
   var gm0 = (p.sizes || []).filter(function (z) { return z && z.g; })[0], grp = isNew ? 'b' : gm0 && gm0.g ? gm0.g : 's';
   var mk0 = gm0 || {}, n0 = h('input', { value: mk0.n0 || '', maxlength: 40, placeholder: 'مثال: أسود' });
   var xs = (mk0.x || []).slice();
@@ -604,6 +605,7 @@ function editProduct(p) {
   var save = h('button', { class: 'btn', type: 'button' }, 'حفظ');
   var m = modal(isNew ? 'منتج جديد' : 'تعديل المنتج', h('div', { style: 'display:flex;flex-direction:column;gap:14px' },
     h('label', { class: 'fld' }, h('span', null, 'اسم القطعة'), name),
+    h('label',{class:'fld'},h('span',null,'عدد القطع المتوفرة'),stockInput,h('small',{class:'hint'},'العدد مشترك بين الأحجام والألوان والأقسام. صفر يعني نفدت الكمية.')),
     h('div', { class: 'g2' }, h('label', { class: 'fld' }, h('span', null, 'القسم'), cat), grpBox),
     h('div', { class: 'fld' }, h('label', { style: 'display:flex;gap:10px;align-items:center' }, cust, h('span', null, 'تخصيص الأحجام والأسعار لهذا المنتج')), preTxt, szBox),
     h('div', { class: 'fld' }, h('span', null, 'الصور (الأولى تظهر على البطاقة). يفضّل PNG بخلفية شفافة'), imgGrid(imgs, 'products', function (u) { removed.push(u); }, true)),
@@ -631,6 +633,9 @@ function editProduct(p) {
     if (cl.length) { mkr.c = cl; mkr.n0 = n0.value.trim(); }
     var row = { name: nm, cat: cat.value, disc: 0, sizes: sz.concat([mkr]), imgs: imgs, active: active.checked, sort: Math.round(num(sort.value)) };
     save.disabled = true;
+    const stock = stockInput.value === '' ? null : Number(stockInput.value);
+    if (!stockInput.checkValidity() || (stock!==null && (!Number.isSafeInteger(stock)||stock<0))) { save.disabled=false; return toast('أدخل عدداً صحيحاً من صفر وفوق'); }
+    if(stock !== (p.stock ?? null)) row.stock=stock;
     var q = isNew ? sb.from('products').insert(row) : sb.from('products').update(row).eq('id', p.id);
     q.then(function (r) {
       if (r.error) { save.disabled = false; return fail(r.error); }
