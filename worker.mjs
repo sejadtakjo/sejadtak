@@ -38,11 +38,31 @@ async function manage(db,q){
  ensure(cols.every(k=>fields[t].split(' ').includes(k)));
  if('stock' in row)ensure(row.stock===null||Number.isSafeInteger(row.stock)&&row.stock>=0);
  if('status' in row)ensure(['new','approved','doing','done','cancel'].includes(row.status));
+ if(t==='products'&&q.op==='update'&&filter.some(f=>f.key==='id'&&f.type==='eq')&&('imgs' in row||'sizes' in row)){
+  const old=await db.prepare('SELECT imgs,sizes FROM products'+where).bind(...args).first();
+  if(old&&[old.imgs,old.sizes].some(s=>s?.includes('.supabase.co/'))){
+   const pending=a=>(a||[]).filter(u=>u.startsWith(oldBase));
+   if(Array.isArray(row.imgs))row.imgs=[...new Set([...row.imgs,...pending(JSON.parse(old.imgs||'[]'))])];
+   if(Array.isArray(row.sizes)){
+    const before=JSON.parse(old.sizes||'[]').find(m=>m.c),after=row.sizes.find(m=>m.g);
+    if(before&&after)for(const color of before.c){
+     const links=pending(color.i);if(!links.length)continue;
+     after.c??=[];after.n0??=before.n0||'';
+     const existing=after.c.find(c=>c.n===color.n);
+     if(existing)existing.i=[...new Set([...existing.i,...links])];else after.c.push({n:color.n,i:links});
+    }
+   }
+   clauses.push('imgs IS ? AND sizes IS ?');args.push(old.imgs,old.sizes);
+  }
+ }
  const values=cols.map(k=>['sizes','imgs'].includes(k)?JSON.stringify(row[k]):row[k]);
  if(['delete','update'].includes(q.op)){
   ensure(filter.some(f=>f.key===key&&f.type==='eq'));
   if(q.op==='delete')await db.prepare('DELETE FROM '+t+where).bind(...args).run();
-  else await db.prepare('UPDATE '+t+' SET '+cols.map(k=>k+'=?').join(',')+where).bind(...values,...args).run();
+  else {
+   const res=await db.prepare('UPDATE '+t+' SET '+cols.map(k=>k+'=?').join(',')+' WHERE '+clauses.join(' AND ')).bind(...values,...args).run();
+   if(clauses.length>filter.length)ensure((res.meta?.changes??res.changes)>0,409);
+  }
  }else{
   ensure(['insert','upsert'].includes(q.op)&&t!=='orders');
   if(key==='id'){cols.push('id');values.push(crypto.randomUUID())}
@@ -142,9 +162,10 @@ async function order(db,v,ctx){
 const oldBase='https://apdadwcxxezwjjdoglup.supabase.co/storage/v1/object/public/images/';
 async function restorePhotos(env){
  const db=env.DB;
+ try{if((await db.prepare('SELECT next_try FROM photo_restore WHERE id=1').first())?.next_try>Date.now())return}catch{}
  await db.prepare('CREATE TABLE IF NOT EXISTS photo_restore (id INTEGER PRIMARY KEY, next_try INTEGER, state TEXT)').run();
  const now=Date.now();
- const lock=await db.prepare("INSERT INTO photo_restore VALUES(1,?,'running') ON CONFLICT(id) DO UPDATE SET next_try=excluded.next_try,state='running' WHERE next_try<=? OR state='transfer' RETURNING id").bind(now+60000,now).first();
+ const lock=await db.prepare("INSERT INTO photo_restore VALUES(1,?,'running') ON CONFLICT(id) DO UPDATE SET next_try=excluded.next_try,state='running' WHERE next_try<=? RETURNING id").bind(now+60000,now).first();
  if(!lock)return;
  const finish=(state,ms)=>db.prepare('UPDATE photo_restore SET next_try=?,state=? WHERE id=1 AND next_try=?').bind(now+ms,state,now+60000).run();
  const rows=(await db.prepare("SELECT id,imgs,sizes FROM products WHERE imgs LIKE '%supabase.co/%' OR sizes LIKE '%supabase.co/%' ORDER BY sort,created_at").all()).results;
@@ -214,7 +235,7 @@ async function handle(req,env,ctx){
   const done=refs.filter(x=>x.includes('/images/recovered/')).length,left=refs.filter(x=>x.includes('.supabase.co/')).length;
   let state='waiting';try{state=(await db.prepare('SELECT state FROM photo_restore WHERE id=1').first())?.state||state}catch{}
   const label=/^(waiting|running|more|complete|source-\d{3}|transfer|(?:fetch|download|head|put)-(?:timeout|error)|invalid)$/.test(state)?state:'unknown';
-  return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سجادتك | نقل الصور</title><body style="background:#211812;color:#fff1de;font:20px system-ui;text-align:center;padding:10vh 1em"><h2>سجادتك · نقل صور المنتجات</h2><p>تم نقل ${done} · متبقي ${left}</p><progress value="${done}" max="${done+left||1}"></progress><p dir="ltr">${label}</p><a style="color:#ffa866" href="/">المتجر</a></body></html>`,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سجادتك | نقل الصور</title><body style="background:#211812;color:#fff1de;font:20px system-ui;text-align:center;padding:10vh 1em"><h2>سجادتك · نقل صور المنتجات</h2><p>تم نقل ${done} · متبقي ${left}</p><progress value="${done}" max="${done+left||1}"></progress><p>${left===0?'اكتمل النقل':label==='source-402'?'توقّف التحميل من Supabase مؤقتاً. عند زيارة المتجر بعد مرور 24 ساعة سيحاول مجدداً.':label==='more'?'بانتظار الدفعة التالية':label==='running'?'جارٍ نقل الصور':'بانتظار توفّر الصور'}</p><small dir="ltr">${label}</small><br><a style="color:#ffa866" href="/">المتجر</a></body></html>`,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
  }
  if(path.startsWith('/api/')){
   ensure(post&&await session(),403);
