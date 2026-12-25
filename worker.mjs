@@ -125,9 +125,10 @@ async function handle(req,env){
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-sj=([0-9a-f-]{36})(?:;|$)/)?.[1];
  const session=async()=>!!(token&&await db.prepare('SELECT 1 FROM sessions WHERE token=? AND expires>?').bind(token,Date.now()).first());
  const setCookie=(id,age)=>json({session:!!id},200,{'Set-Cookie':'__Host-sj='+id+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age});
- if(path==='/api/session'&&get)return json({session:await session()});
+ const setupError=!env.ADMIN_EMAIL||!env.ADMIN_PASSWORD?'إعدادات الدخول غير مكتملة في Cloudflare. تحقّق من حفظ ADMIN_EMAIL وADMIN_PASSWORD ثم أعد النشر.':env.ADMIN_PASSWORD.length<16?'كلمة مرور الإدارة المحفوظة في Cloudflare أقصر من 16 خانة. عدّل ADMIN_PASSWORD ثم أعد النشر.':'';
+ if(path==='/api/session'&&get)return json({session:!setupError&&await session(),setupError});
  if(path==='/api/login'&&post){
-  ensure(env.ADMIN_PASSWORD?.length>=16&&env.ADMIN_EMAIL,503);
+  ensure(!setupError,503);
   const {email,password}=await data(),now=Date.now();
   const ip=req.headers.get('CF-Connecting-IP')||'unknown';
   await db.batch([db.prepare('DELETE FROM attempts WHERE expiry<?').bind(now),db.prepare('DELETE FROM sessions WHERE expires<?').bind(now)]);
