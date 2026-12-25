@@ -139,6 +139,43 @@ async function order(db,v,ctx){
  }
  return json(true)
 }
+const oldBase='https://apdadwcxxezwjjdoglup.supabase.co/storage/v1/object/public/images/';
+async function restorePhotos(env){
+ const db=env.DB;
+ await db.prepare('CREATE TABLE IF NOT EXISTS photo_restore (id INTEGER PRIMARY KEY, next_try INTEGER, state TEXT)').run();
+ const now=Date.now();
+ const lock=await db.prepare("INSERT INTO photo_restore VALUES(1,?,'running') ON CONFLICT(id) DO UPDATE SET next_try=excluded.next_try,state='running' WHERE next_try<=? RETURNING id").bind(now+60000,now).first();
+ if(!lock)return;
+ const finish=(state,ms)=>db.prepare('UPDATE photo_restore SET next_try=?,state=? WHERE id=1 AND next_try=?').bind(now+ms,state,now+60000).run();
+ const rows=(await db.prepare("SELECT id,imgs,sizes FROM products WHERE imgs LIKE '%supabase.co/%' OR sizes LIKE '%supabase.co/%' ORDER BY sort,created_at").all()).results;
+ let count=0;
+ for(const row of rows){
+  const imgs=JSON.parse(row.imgs||'[]'),sizes=JSON.parse(row.sizes||'[]'),sets=[imgs,...sizes.flatMap(m=>(m.c||[]).map(c=>c.i||[]))];
+  const keys=new Set();
+  let failure='';
+  for(const set of sets)for(const [i,url] of set.entries()){
+   if(failure||count>=10||!url.startsWith(oldBase))continue;
+   const file=url.slice(oldBase.length).split('?')[0];
+   if(!/^(?:products\/)?[\w-]+\.(?:png|jpg|jpeg|webp)$/i.test(file))continue;
+   const key='images/recovered/'+file.replace('/','-');
+   try{
+    if(!await env.IMAGES.head(key)){
+     const r=await fetch(oldBase+file,{redirect:'error',signal:AbortSignal.timeout(6000)});
+     if(!r.ok){failure='source-'+r.status;break}
+     const b=await r.arrayBuffer(),v=new DataView(b);
+     const type=b.byteLength<12||b.byteLength>10485760?'':v.getUint32(0)===0x89504e47?'image/png':v.getUint16(0)===0xffd8?'image/jpeg':v.getUint32(0)===0x52494646&&v.getUint32(8)===0x57454250?'image/webp':'';
+     if(!type||!await env.IMAGES.put(key,b,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:type}})){failure='invalid';break}
+    }
+    keys.add(key);count++;
+    set[i]='https://www.sejadtak.shop/storage/v1/object/public/'+key;
+   }catch{failure='transfer';break}
+  }
+  if(keys.size)await db.batch([...Array.from(keys,k=>db.prepare('INSERT OR IGNORE INTO media(key) VALUES(?)').bind(k)),db.prepare('UPDATE products SET imgs=?,sizes=? WHERE id=? AND imgs IS ? AND sizes IS ?').bind(JSON.stringify(imgs),JSON.stringify(sizes),row.id,row.imgs,row.sizes)]);
+  if(failure)return finish(failure, failure==='source-402'?86400000:3600000);
+  if(count>=10)return finish('more',0);
+ }
+ return finish('complete',86400000);
+}
 async function handle(req,env,ctx){
  const u=new URL(req.url),path=u.pathname,db=env.DB,post=req.method==='POST',get=req.method==='GET';
  if(!/^\/(api|rest|storage)\//.test(path))return env.ASSETS.fetch(req);
@@ -170,6 +207,14 @@ async function handle(req,env,ctx){
   if(token)await db.prepare('DELETE FROM sessions WHERE token=?').bind(token).run();
   return setCookie('',0)
  }
+ if(get&&path==='/api/photo-progress'){
+  const rows=(await db.prepare('SELECT imgs,sizes FROM products').all()).results;
+  const refs=rows.flatMap(p=>[...JSON.parse(p.imgs||'[]'),...JSON.parse(p.sizes||'[]').flatMap(m=>(m.c||[]).flatMap(c=>c.i||[]))]);
+  const done=refs.filter(x=>x.includes('/images/recovered/')).length,left=refs.filter(x=>x.includes('.supabase.co/')).length;
+  let state='waiting';try{state=(await db.prepare('SELECT state FROM photo_restore WHERE id=1').first())?.state||state}catch{}
+  const label=/^(waiting|running|more|complete|source-\d{3}|transfer|invalid)$/.test(state)?state:'unknown';
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سجادتك | نقل الصور</title><body style="background:#211812;color:#fff1de;font:20px system-ui;text-align:center;padding:10vh 1em"><h2>سجادتك · نقل صور المنتجات</h2><p>تم نقل ${done} · متبقي ${left}</p><progress value="${done}" max="${done+left||1}"></progress><p dir="ltr">${label}</p><a style="color:#ffa866" href="/">المتجر</a></body></html>`,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
+ }
  if(path.startsWith('/api/')){
   ensure(post&&await session(),403);
   const q=await data();
@@ -189,6 +234,11 @@ async function handle(req,env,ctx){
  if(get&&path.startsWith('/rest/v1/')){
   const t=path.slice(9),params=u.searchParams;
   if(t==='products'||t==='offers'||t==='reviews'){
+   if(t==='products'&&ctx&&env.IMAGES){
+    const raw=(await db.prepare('SELECT * FROM products WHERE active=1 ORDER BY sort,created_at').all()).results;
+    if(raw.some(p=>[p.imgs,p.sizes].some(x=>x?.includes('.supabase.co/'))))ctx.waitUntil(restorePhotos(env).catch(()=>{}));
+    return json(raw.map(decode))
+   }
    const rows=await list(db,'SELECT * FROM '+t+' WHERE active=1'+(t==='reviews'?' AND pending=0':'')+' ORDER BY sort,created_at');
    return json(rows)
   }
