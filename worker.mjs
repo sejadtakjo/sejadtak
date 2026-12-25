@@ -12,6 +12,8 @@ const fields={
 const decode=r=>{
  for(const k of ['sizes','imgs','items'])if(typeof r[k]==='string')r[k]=JSON.parse(r[k]);
  for(const k of ['active','pending'])if(k in r)r[k]=!!r[k];
+ if(r.imgs)r.imgs=r.imgs.filter(v=>!v.includes('.supabase.co/'));
+ if(r.sizes)for(const marker of r.sizes)if(marker.c)for(const c of marker.c)c.i=c.i.filter(v=>!v.includes('.supabase.co/'));
  return r;
 };
 async function list(db,sql,...args){return (await db.prepare(sql).bind(...args).all()).results.map(decode)}
@@ -70,7 +72,25 @@ async function stats(db,q){
  ]);
  return json({...base,...times,hours,daily,products})
 }
-async function order(db,v){
+async function channel(db){
+ await db.prepare('CREATE TABLE IF NOT EXISTS store_alerts(id INTEGER PRIMARY KEY,topic TEXT NOT NULL)').run();
+ return (await db.prepare('SELECT topic FROM store_alerts WHERE id=1').first())?.topic;
+}
+async function notify(topic,test=false){
+ if(!topic)return false;
+ const response=await fetch('https://ntfy.sh/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,title:'سجادتك',message:test?'اختبار إشعارات سجادتك':'وصلك طلب جديد 🧶 افتح لوحة الطلبات للتفاصيل',click:'https://www.sejadtak.shop/admin',priority:4}),signal:AbortSignal.timeout(7000)});
+ return response.ok;
+}
+async function alerts(db,q){
+ const current=await channel(db);
+ if(q.op==='state')return json({enabled:!!current});
+ const topic=String(q.topic||'').trim().replace(/^https:\/\/ntfy\.sh\//,'')||current;
+ ensure(/^[a-zA-Z0-9_-]{1,64}$/.test(topic||''));
+ ensure(await notify(topic,true),502);
+ await db.prepare('INSERT OR REPLACE INTO store_alerts(id,topic) VALUES(1,?)').bind(topic).run();
+ return json(true)
+}
+async function order(db,v,ctx){
  ensure(/^[a-f0-9-]{36}$/.test(v.requestId)&&['cart','single','custom'].includes(v.mode));
  ensure(['name','phone','address'].every(k=>typeof v[k]==='string'&&v[k].trim()&&v[k].length<=500));
  ensure(v.phone.replace(/[^0-9٠-٩]/g,'').length>=8&&['in','out'].includes(v.zone));
@@ -112,14 +132,20 @@ async function order(db,v){
  });
  ensure(total===cents(v.total),409);
  const area=(v.zone==='in'?'عمان':'خارج عمان')+' (توصيل '+ship+' د.أ)';
- await db.prepare("INSERT INTO orders(id,name,phone,area,address,mode,items,total,days,img,status) VALUES(?,?,?,?,?,?,?,?,?,?,'new') ON CONFLICT(id) DO NOTHING").bind(v.requestId,v.name,v.phone,area,v.address,v.mode,JSON.stringify(items),total/100,days,custom?v.img:null).run();
+ const inserted=await db.prepare("INSERT INTO orders(id,name,phone,area,address,mode,items,total,days,img,status) VALUES(?,?,?,?,?,?,?,?,?,?,'new') ON CONFLICT(id) DO NOTHING").bind(v.requestId,v.name,v.phone,area,v.address,v.mode,JSON.stringify(items),total/100,days,custom?v.img:null).run();
+ if(inserted.meta?.changes===1||inserted.changes===1){
+   const task=channel(db).then(t=>notify(t)).catch(()=>false);
+   if(ctx)ctx.waitUntil(task);else await task;
+ }
  return json(true)
 }
-async function handle(req,env){
+async function handle(req,env,ctx){
  const u=new URL(req.url),path=u.pathname,db=env.DB,post=req.method==='POST',get=req.method==='GET';
  if(!/^\/(api|rest|storage)\//.test(path))return env.ASSETS.fetch(req);
  ensure(get||post,405);
- if(post)ensure(req.headers.get('Origin')===u.origin,403);
+ const origin=req.headers.get('Origin');
+ const shopOrigin=['https://www.sejadtak.shop','https://sejadtak.shop'].includes(origin);
+ if(post)ensure(origin===u.origin||shopOrigin,403);
  ensure(db,503);
  const data=async()=>{ensure(req.headers.get('Content-Type')?.startsWith('application/json')&&Number(req.headers.get('content-length'))<200000);return req.json()};
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-sj=([0-9a-f-]{36})(?:;|$)/)?.[1];
@@ -147,6 +173,7 @@ async function handle(req,env){
  if(path.startsWith('/api/')){
   ensure(post&&await session(),403);
   const q=await data();
+  if(path==='/api/alerts')return alerts(db,q);
   if(path==='/api/manage')return manage(db,q);
   if(path==='/api/rpc')return stats(db,q);
   if(path==='/api/remove'){
@@ -173,7 +200,7 @@ async function handle(req,env){
   if(t==='promo_codes')return json(await list(db,'SELECT percent,active FROM promo_codes WHERE code=?',params.get('code')?.slice(3)||''));
   ensure(false,404)
  }
- if(post&&env.STORE_LIVE!=='yes')ensure(await session(),403);
+ if(post&&!shopOrigin&&env.STORE_LIVE!=='yes')ensure(await session(),403);
  const storage=path.match(/^\/storage\/v1\/object\/(public\/)?(images|order-images)\/([\w-]+(?:\/[\w-]+)?\.(?:jpg|jpeg|png|webp))$/);
  if(storage){
   const [,pub,bucket,file]=storage,key=bucket+'/'+file;
@@ -181,7 +208,7 @@ async function handle(req,env){
   if(get&&pub){
    const priv=bucket==='order-images';
    if(priv)ensure(await session(),403);
-   if(!priv&&file.startsWith('reviews/')&&!await session())ensure(await db.prepare('SELECT 1 FROM reviews WHERE active=1 AND pending=0 AND img=?').bind(u.href).first(),404);
+   if(!priv&&file.startsWith('reviews/')&&!await session())ensure(await db.prepare('SELECT 1 FROM reviews WHERE active=1 AND pending=0 AND img IN (?,?,?)').bind(u.href,'https://www.sejadtak.shop'+path,'https://sejadtak.shop'+path).first(),404);
    const obj=await env.IMAGES.get(key);ensure(obj,404);
    return new Response(obj.body,{headers:{'Content-Type':obj.httpMetadata?.contentType||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':priv?'private,no-store':'public,max-age=86400'}})
   }
@@ -197,22 +224,22 @@ async function handle(req,env){
  }
  if(post&&path.startsWith('/rest/v1/')){
   const o=await data();
-  if(path.endsWith('/orders'))return order(db,o);
+  if(path.endsWith('/orders'))return order(db,o,ctx);
   if(path.endsWith('/events')){
    ensure(['visit','product','time','cart'].includes(o.type));
    await db.prepare('INSERT INTO events(type,sid,vid,pid,label,secs) VALUES(?,?,?,?,?,?)').bind(o.type,...['sid','vid','pid','label'].map(k=>String(o[k]||'').slice(0,120)),Math.min(86400,Math.max(0,o.secs|0))).run();
    return json(true)
   }
   if(path.endsWith('/reviews')){
-   ensure(!o.img||o.img.startsWith(u.origin+'/storage/v1/object/public/images/reviews/'));
+   ensure(!o.img||o.img.startsWith(origin+'/storage/v1/object/public/images/reviews/'));
    await db.prepare('INSERT INTO reviews(id,body,name,stars,img,active,pending) VALUES(?,?,?,?,?,0,1)').bind(crypto.randomUUID(),String(o.body||'').slice(0,1000),String(o.name||'').slice(0,90),Math.min(5,Math.max(1,o.stars|0)),o.img||'').run();
    return json(true)
   }
  }
  ensure(false,404)
 }
-export default {async fetch(req,env){
- try{return await handle(req,env)}
+export default {async fetch(req,env,ctx){
+ try{return await handle(req,env,ctx)}
  catch(e){
   if(e instanceof Response)return e;
   if(/insufficient_stock|invalid_order_items|cancelled/.test(e.message))return json({error:'conflict'},409);

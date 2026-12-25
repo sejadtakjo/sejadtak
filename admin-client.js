@@ -16,7 +16,7 @@ window.storeClient=(()=>{
    return b;
  }
  const url=(bucket,path)=>location.origin+'/storage/v1/object/public/'+bucket+'/'+path;
- return {from,auth:{getSession:()=>api('/api/session',null,'GET'),signInWithPassword:v=>api('/api/login',v),signOut:()=>api('/api/logout')},
+ return {alerts:q=>api('/api/alerts',q),from,auth:{getSession:()=>api('/api/session',null,'GET'),signInWithPassword:v=>api('/api/login',v),signOut:()=>api('/api/logout')},
  rpc:(op,args)=>api('/api/rpc',{op,...args}),
  storage:{from:bucket=>({
    upload:(path,blob)=>api('/storage/v1/object/'+bucket+'/'+path,blob),

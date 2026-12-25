@@ -24,6 +24,8 @@ let shop=file('index.html').replace('product_id: stockKey(PM[it.id]),','product_
 shop=shop.replace('const work = !file ?', 'const work = !file ?').replace("if(ok==='stock-conflict')","if(ok==='stock-conflict')").replace("if (ord.mode === 'cart') { cart = [];",`for (const it of ord.items) for(const p of P) if(p.stock!=null && stockKey(p)===stockKey(PM[it.id])) p.stock=Math.max(0,p.stock-it.q);
       $$('[data-rail]').forEach(r=>r.replaceChildren());paintRails();
       if (ord.mode === 'cart') { cart = [];`);
+admin=admin.replace('  var wa = h(', "  const channelInput=h('input',{dir:'ltr',autocomplete:'off',placeholder:'Topic أو رابط https://ntfy.sh/…'});\n  const info=h('small',{class:'hint'},'أدخل نفس اسم الموضوع المشترك فيه بتطبيق ntfy. لا تدخل كلمة مرور.');\n  const sendTest=h('button',{class:'btn',type:'button',onclick:async()=>{\n    sendTest.disabled=true;\n    const r=await sb.alerts({op:'test',topic:channelInput.value.trim()});\n    sendTest.disabled=false;\n    if(r.error){info.textContent='تعذّر الإرسال. تأكد من اسم الموضوع وصلاحية النشر.';return}\n    channelInput.value=''; info.textContent='تم حفظ الموضوع وقبل ntfy إشعار الاختبار. تأكد من وصوله لهاتفك.';\n  }},'حفظ وإرسال اختبار');\n  body.appendChild(h('div',{class:'card',style:'width:100%'},h('h3',null,'إشعارات الطلبات · ntfy'),channelInput,info,sendTest));\n  sb.alerts({op:'state'}).then(r=>{if(r.data?.enabled)info.textContent='مفعّلة. اترك الحقل فارغاً لاختبار الموضوع الحالي.'});\n  var wa = h(");
+shop=shop.replaceAll('.length || 3)', '.length || 1)').replace('class="gal" data-gal', `class="gal'+(nImg<2?' single-photo':'')+'" data-gal`).replace('</style>', '.single-photo .garr,.single-photo+.gdots{display:none!important}</style>');
 write('dist/admin.html',admin);write('dist/index.html',shop);
 for(const p of ['shop-rules.js','admin-client.js'])write('dist/'+p,file(p));
 write('dist/config.js',"window.SJ_CFG={url:location.origin,key:'same-origin'}");
@@ -31,9 +33,10 @@ write('dist/_worker.js',file('shop-rules.js').replace('window.SJRules','const ru
 write('dist/_routes.json',JSON.stringify({version:1,include:['/api/*','/rest/*','/storage/*'],exclude:[]}));
 write('dist/_headers','/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  X-Frame-Options: DENY\n');
 // Keep staging visibly distinct, with no live checkout for anonymous visitors.
-shop=shop.replace('<body>', '<body><div id="sj-preview" style="position:fixed;bottom:8px;left:8px;z-index:99999;background:#271c16;color:#fff1de;padding:6px 12px;border-radius:12px;pointer-events:none;font-size:13px">نسخة تجريبية · الطلبات متوقفة</div>').replace('const openOrder = (items, mode) => {',`const openOrder = async (items, mode) => {
+if(!process.env.LIVE_BUILD)shop=shop.replace('<body>', '<body><div id="sj-preview" style="position:fixed;bottom:8px;left:8px;z-index:99999;background:#271c16;color:#fff1de;padding:6px 12px;border-radius:12px;pointer-events:none;font-size:13px">نسخة تجريبية · الطلبات متوقفة</div>').replace('const openOrder = (items, mode) => {',`const openOrder = async (items, mode) => {
       const permission=await fetch('/api/session',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
       if(!permission?.session) return toast('نسخة تجريبية، الطلبات متوقفة');`);
+if(process.env.LIVE_BUILD)shop=shop.replace('<meta name="robots" content="noindex,nofollow">','');
 write('dist/index.html',shop);
 
 admin=admin.replace('if (!r.data.session) return loginView();', "if (!r.data.session) return loginView(r.error ? 'تعذّر الاتصال بخدمة الإدارة.' : r.data.setupError);");
