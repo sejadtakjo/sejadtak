@@ -180,6 +180,11 @@ a{color:#F29A52}a:hover{color:#F8B77E}
 
 /* ===== بطاقات المنتجات ===== */
 .sq{position:relative;cursor:pointer}
+.stock-tag{display:inline-block;padding:5px 10px;border-radius:12px;color:white;background:#206048;font-size:14px;font-weight:bold;pointer-events:none}
+.sq .stock-tag{position:absolute;bottom:10px;right:10px;z-index:3;font-size:14px;font-weight:bold}
+.stock-tag.last{background:#9c4519}.stock-tag.none{background:#433a35}
+.sold-out .pimg{opacity:.45;filter:grayscale(.75)}
+button[data-act]:disabled{opacity:.48;cursor:not-allowed}
 .tile .sq[data-id]{padding:7px;background:transparent;border-radius:20px}
 .tile .sq[data-id] .pimg{border-radius:14px;background:rgba(0,0,0,.28)}
 .tile .sq[data-id] .ants{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
@@ -367,10 +372,10 @@ html body *{font-weight:400!important}
 .sj-inquiry span{display:block;background:#f4a156;color:#302013;font-size:14px;padding:8px;border-radius:10px}
 .sj-inquiry:hover,.sj-inquiry:focus-visible{outline:2px solid #f4a156}
 .soon{padding:40px 24px;color:#E4D6B8;font-size:20px;white-space:nowrap}
-</style>
+.single-photo .garr,.single-photo+.gdots{display:none!important}</style>
 
 <style>html,body{margin:0}</style>
-</head>
+<style>.await-photo{display:grid;place-items:center;height:100%;color:#edba84;background:#30251d;border-radius:14px;font-weight:700}</style></head>
 <body>
 <div id="dc-root">
 
@@ -960,7 +965,7 @@ class Component extends DCLogic {
         await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
       }
     };
-    const url = u => { u = String(u || ''); return /^https:\/\//i.test(u) ? this.esc(u) : ''; };
+    const url = u => { u = String(u || ''); if(u.includes(".supabase.co/"))return ""; return /^https:\/\//i.test(u) ? this.esc(u) : ''; };
     const int = (v, a, b) => Math.min(b, Math.max(a, parseInt(v, 10) || 0));
     return Promise.all([
       get('site_texts', 'select=key,value'),
@@ -971,7 +976,7 @@ class Component extends DCLogic {
       const texts = {};
       a[0].forEach(r => { texts[r.key] = String(r.value == null ? '' : r.value); });
       const products = a[1].map(r => ({
-        id: String(r.id), cat: String(r.cat), name: this.esc(r.name), raw: String(r.name || ''), disc: int(r.disc, 0, 90),
+        stock: Number.isSafeInteger(r.stock) && r.stock >= 0 ? r.stock : null, id: String(r.id), cat: String(r.cat), name: this.esc(r.name), raw: String(r.name || ''), disc: int(r.disc, 0, 90),
         grp: (g => (g === 'l' || g === 'b') ? g : 's')(((Array.isArray(r.sizes) ? r.sizes : []).filter(z => z && z.g)[0] || {}).g),
         sizes: (Array.isArray(r.sizes) ? r.sizes : []).filter(z => z && !z.g).map(z => ({ q:+z.q, l: this.esc(z.l), raw: String(z.l || ''), p: Math.max(0, Number(z.p) || 0), a: (z.a == null || z.a === '') ? 0 : Math.max(0, Number(z.a) || 0), d: int(z.d, 0, 365) })).filter(z => z.p > 0 || z.a > 0),
         imgs: (Array.isArray(r.imgs) ? r.imgs : []).map(url).filter(Boolean),
@@ -1028,7 +1033,7 @@ class Component extends DCLogic {
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, hd),
       body: JSON.stringify(img ? Object.assign({ img: img }, o) : o)
-    }).then(r => r.ok).catch(() => false);
+    }).then(r => r.status===409 ? 'stock-conflict' : r.ok).catch(() => false);
     const work = !file ? post('') : this.shrink(file).then(blob => {
       const name = Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + '.jpg';
       return fetch(base + '/storage/v1/object/order-images/' + name, { method: 'POST', headers: Object.assign({ 'Content-Type': 'image/jpeg' }, hd), body: blob })
@@ -1207,7 +1212,7 @@ class Component extends DCLogic {
       if (railImages) rail.querySelectorAll('img[data-rail-src]').forEach(img => railImages.observe(img));
     };
     const railAttr = railImages ? 'data-rail-src' : 'loading="lazy" src';
-    const media = (p, i, alt, ci, inRail) => { const m = cim(p, ci); return m[i] ? '<img class="pimg" ' + (inRail ? railAttr : 'src') + '="' + m[i] + '" alt="' + p.name + '">' : ''; };
+    const media = (p, i, alt, ci, inRail) => { const m = cim(p, ci); return m[i] ? '<img class="pimg" ' + (inRail ? railAttr : 'src') + '="' + m[i] + '" alt="' + p.name + '">' : '<span class="await-photo">الصورة قريباً</span>'; };
 
     const cartCount = () => cart.reduce((a, it) => a + it.q, 0);
     const itemsTotal = items => items.reduce((a,it)=>a+Math.round(100*linePrice(it,items===cart ? appliedPromo : ord.promo)),0)/100;
@@ -1217,18 +1222,33 @@ class Component extends DCLogic {
     /* ---------- بطاقات المنتجات ---------- */
     let kbSz = 's';
     const tsi = p => (p.cat === 'kb' && p.grp === 'b' && p.sizes.length > 1 && kbSz === 'l') ? 1 : 0;
+    const stockKey = p => p.source || p.id;
+    const stockLabel = p => p.stock == null ? '' : p.stock === 0 ? 'نفدت الكمية' : p.stock === 1 ? 'آخر قطعة' : p.stock === 2 ? 'باقي قطعتين' : 'باقي ' + p.stock + (p.stock <= 10 ? ' قطع' : ' قطعة');
+    const stockTag = p => p.stock == null ? '' : '<span class="stock-tag ' + (p.stock===0?'none':p.stock===1?'last':'') + '">' + stockLabel(p) + '</span>';
+    const blocked = (p, q=1) => p.stock != null && p.stock < q ? ' disabled' : '';
+    const checkStock = items => {
+      const counts = new Map();
+      for(const it of items) {
+        const p = PM[it.id];
+        if (!p || !Number.isSafeInteger(it.q) || it.q < 1) return false;
+        const key = stockKey(p), total = (counts.get(key)||0) + it.q;
+        if(p.stock != null && total > p.stock) { toast(p.raw + ' · ' + stockLabel(p)); return false; }
+        counts.set(key,total);
+      }
+      return true;
+    };
     const tile = p => {
       const si = tsi(p), s = p.sizes[si];
       const on = fav.indexOf(p.id) > -1;
-      return '<div class="tile">' +
+      return '<div class="tile' + (p.stock===0?' sold-out':'') + '">' +
         '<div class="sq" data-act="open" data-id="' + p.id + '" data-si="' + si + '" role="button" tabindex="0" aria-label="' + p.name + '">' +
-        '<svg class="ants" aria-hidden="true"><rect x="1" y="1" rx="19" ry="19" style="width:calc(100% - 2px);height:calc(100% - 2px)"/></svg>' + (hasD(p, si) ? '<span class="dsc">' + discountPercent(p, si) + '% خصم</span>' : '') + media(p, 0, null, undefined, true) + '</div>' +
+        '<svg class="ants" aria-hidden="true"><rect x="1" y="1" rx="19" ry="19" style="width:calc(100% - 2px);height:calc(100% - 2px)"/></svg>' + (hasD(p, si) ? '<span class="dsc">' + discountPercent(p, si) + '% خصم</span>' : '') + media(p, 0, null, undefined, true) + stockTag(p) + '</div>' +
         '<div class="nmbox" data-act="open" data-id="' + p.id + '" data-si="' + si + '">' + p.name + '</div>' +
         '<div class="prow"><div class="pr2">' +
         (hasD(p, si) ? '<s class="pold">' + fmt(originalPrice(p, si)) + ' د.أ</s>' : '') +
         '<b class="pnew">' + fmt(price(p, si)) + ' د.أ</b></div>' +
         '<button type="button" class="ib hrt' + (on ? ' on' : '') + '" data-act="fav" data-id="' + p.id + '" aria-label="المفضلة" aria-pressed="' + on + '">' + I.heart + '</button>' +
-        '<button type="button" class="ib add" data-act="add" data-id="' + p.id + '" aria-label="أضف إلى السلة">' + I.cartAdd + '</button>' +
+        '<button type="button" class="ib add" data-act="add"' + blocked(p) + ' data-id="' + p.id + '" aria-label="أضف إلى السلة">' + I.cartAdd + '</button>' +
         '</div></div>';
     };
     // Public names only, for inquiries during the current service restriction.
@@ -1384,7 +1404,7 @@ class Component extends DCLogic {
       const s = p.sizes[ps.si];
       const original = p.cat==='car' ? SJRules.cars(ps.q,p.packs) : originalPrice(p,ps.si);
       const nw = p.cat==='car' ? carPrice(p,ps.q) : price(p, ps.si);
-      const nImg = (cim(p, ps.ci).length || 3);
+      const nImg = (cim(p, ps.ci).length || 1);
       const on = fav.indexOf(p.id) > -1;
       const cat = CATS.filter(c => c.id === p.cat)[0];
       let dots = '';
@@ -1393,7 +1413,7 @@ class Component extends DCLogic {
       p.sizes.forEach((z, i) => {
         chips += '<button type="button" class="chip' + (i === ps.si ? ' on' : '') + '" data-act="size" data-i="' + i + '" aria-pressed="' + (i === ps.si) + '"><span>' + z.l + '</span><small>' + fmt(price(p, i)) + ' د.أ</small></button>';
       });
-      if (p.cat==='car') chips = p.packs.map(({q})=>'<button type="button" class="chip'+(ps.q===q?' on':'')+'" data-act="pack" data-i="'+q+'">'+(q===1?'قطعة':q===2?'قطعتين':q+' قطع')+' · '+fmt(carPrice(p,q))+' د.أ</button>').join('');
+      if (p.cat==='car') chips = p.packs.map(({q})=>'<button type="button" class="chip'+(ps.q===q?' on':'')+'" data-act="pack"' + blocked(p,q) + ' data-i="'+q+'">'+(q===1?'قطعة':q===2?'قطعتين':q+' قطع')+' · '+fmt(carPrice(p,q))+' د.أ</button>').join('');
       let colsH = '';
       if (p.cols.length > 1) {
         colsH = '<div class="cols" role="group" aria-label="' + T('اللون') + '">';
@@ -1403,19 +1423,19 @@ class Component extends DCLogic {
       pn('P').innerHTML =
         '<div class="phd"><span class="eyebrow">' + cat.title + '</span><button type="button" class="xb" data-act="close" aria-label="إغلاق">' + I.x + '</button></div>' +
         '<div class="pgrid"><div class="pgal">' +
-        '<div class="gal" data-gal>' + (hasD(p, ps.si) ? '<span class="dsc big">' + discountPercent(p, ps.si) + '% خصم</span>' : '') +
+        '<div class="gal'+(nImg<2?' single-photo':'')+'" data-gal>' + (hasD(p, ps.si) ? '<span class="dsc big">' + discountPercent(p, ps.si) + '% خصم</span>' : '') +
         '<div class="gimg' + (fx ? ' fx' : '') + '">' + media(p, ps.gi, '', ps.ci) + '</div>' +
         '<button type="button" class="garr gr" data-act="gnext" aria-label="الصورة التالية">' + I.chevR + '</button>' +
         '<button type="button" class="garr gl" data-act="gprev" aria-label="الصورة السابقة">' + I.chevL + '</button></div>' +
         '<div class="gdots">' + dots + '</div>' + colsH + '</div>' +
         '<div class="pinf"><div><h2 class="pname">' + p.name + '</h2>' + wave(fresh) + '</div>' +
-        '<div class="pprice">' + (hasD(p, ps.si) ? '<s class="pold">' + fmt(original) + ' د.أ</s>' : '') + '<b class="pnew">' + fmt(nw) + ' د.أ</b>' + (hasD(p, ps.si) ? '<span class="dchip">' + T('وفّر') + ' ' + fmt(original - nw) + ' د.أ</span>' : '') + '</div>' +
+        stockTag(p) + '<div class="pprice">' + (hasD(p, ps.si) ? '<s class="pold">' + fmt(original) + ' د.أ</s>' : '') + '<b class="pnew">' + fmt(nw) + ' د.أ</b>' + (hasD(p, ps.si) ? '<span class="dchip">' + T('وفّر') + ' ' + fmt(original - nw) + ' د.أ</span>' : '') + '</div>' +
         '<div class="lbl">' + (p.cat==='car'?'عدد القطع':T('الحجم المتوفر')) + '</div><div class="chips">' + chips + '</div>' +
         '<div class="meta">' + I.clock + '<span>' + T('مدة التنفيذ') + ': <b>' + s.d + ' ' + T('أيام') + '</b></span></div>' +
         '<div class="qrow"><span class="lbl">' + T('الكمية') + '</span>' + qty('pq', 0, ps.q) + '</div>' +
         '<div class="ptotal">' + T('المجموع') + ': <b>' + fmt(p.cat==='car'?nw:nw * ps.q) + ' د.أ</b></div>' +
-        '<div class="pbtns"><button type="button" class="bt pri" data-act="padd">' + I.cartAdd + ' ' + T('أضف إلى السلة') + '</button>' +
-        '<button type="button" class="bt sec" data-act="pbuy">' + T('اطلب الآن') + '</button>' +
+        '<div class="pbtns"><button type="button" class="bt pri" data-act="padd"' + blocked(p,ps.q) + '>' + I.cartAdd + ' ' + T('أضف إلى السلة') + '</button>' +
+        '<button type="button" class="bt sec" data-act="pbuy"' + blocked(p,ps.q) + '>' + T('اطلب الآن') + '</button>' +
         '<button type="button" class="ib hrt' + (on ? ' on' : '') + '" data-act="fav" data-id="' + p.id + '" aria-label="المفضلة" aria-pressed="' + on + '">' + I.heart + '</button></div>' +
         '</div></div>';
     };
@@ -1462,7 +1482,7 @@ class Component extends DCLogic {
           return '<div class="crow"><div class="cth" data-act="open" data-id="' + p.id + '">' + media(p, 0, '') + '</div>' +
             '<div class="cinf"><b>' + p.name + '</b><span>' + CATS.filter(c => c.id === p.cat)[0].title + '</span>' +
             '<span>' + (hasD(p, 0) ? '<s>' + fmt(s.p) + '</s> ' : '') + '<b style="color:#F29A52">' + fmt(price(p, 0)) + ' د.أ</b></span></div>' +
-            '<button type="button" class="bt pri" style="min-height:44px;padding:0 18px;font-size:16px" data-act="fadd" data-id="' + p.id + '">' + I.cartAdd + ' ' + T('للسلة') + '</button>' +
+            '<button type="button" class="bt pri" style="min-height:44px;padding:0 18px;font-size:16px" data-act="fadd"' + blocked(p) + ' data-id="' + p.id + '">' + I.cartAdd + ' ' + T('للسلة') + '</button>' +
             '<button type="button" class="ib hrt on" data-act="fav" data-id="' + p.id + '" aria-label="إزالة من المفضلة" aria-pressed="true">' + I.heart + '</button></div>';
         }).join('');
       }
@@ -1557,16 +1577,23 @@ class Component extends DCLogic {
       });
     };
     const openOrder = (items, mode) => {
+      if (items && !checkStock(items)) return;
       if (ord.url) { try { URL.revokeObjectURL(ord.url); } catch (e) {} }
       ord = { promo:mode==='cart'?appliedPromo:null, items: items, mode: mode, file: null, url: null, zone: '' };
       renderO();
       openOv('O');
     };
     const submit = (full, custom, L) => {
+      if(!custom && !checkStock(ord.items)) return;
       const btn = doc.querySelector('[data-act="send"]'), err = doc.getElementById('oerr');
       if (btn) { btn.disabled = true; btn.textContent = T('جاري إرسال طلبك...'); }
       if (err) err.textContent = '';
       this.logOrder(full, ord.file, custom).then(ok => {
+        if(ok==='stock-conflict'){
+          if(btn){ btn.disabled=false; btn.textContent=T('اطلب الآن'); }
+          if(err) err.textContent='تغيّرت الكمية المتوفرة. حدّث الصفحة وتأكد من الكميات.';
+          return;
+        }
         if (!ok) {
           if (btn) { btn.disabled = false; btn.textContent = T('اطلب الآن'); }
           if (err) {
@@ -1575,7 +1602,9 @@ class Component extends DCLogic {
           }
           return;
         }
-        if (ord.mode === 'cart') { cart = []; appliedPromo = null; save('sj_cart', cart); badges(); }
+        for (const it of ord.items) for(const p of P) if(p.stock!=null && stockKey(p)===stockKey(PM[it.id])) p.stock=Math.max(0,p.stock-it.q);
+      $('[data-rail]').forEach(r=>r.replaceChildren());paintRails();
+      if (ord.mode === 'cart') { cart = []; appliedPromo = null; save('sj_cart', cart); badges(); }
         const first = this.esc(full.name.split(/\s+/)[0]);
         pn('O').innerHTML = stitchBox +
           '<div class="empty" style="padding:48px 8px"><svg class="okmark" viewBox="0 0 96 96" aria-hidden="true"><circle class="draw" pathLength="1" cx="48" cy="48" r="40" fill="none" stroke="#F29A52" stroke-width="4"/><path class="draw" pathLength="1" d="M28 49 L42 63 L69 34" fill="none" stroke="#F2E8D5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" style="animation-delay:.6s"/></svg>' +
@@ -1624,7 +1653,7 @@ class Component extends DCLogic {
         L.push('', 'التوصيل: ' + fmt(shipFee()) + ' د.أ', 'السعر النهائي: ' + fmt(Math.round((itemsTotal(ord.items) + shipFee())*100)/100) + ' د.أ', 'مدة التنفيذ: ' + itemsDays(ord.items) + ' أيام');
       }
       if (ord.file) L.push('', cfgOn ? 'صورة التصميم مرفقة بالطلب في الموقع 📎' : 'سأرفق صورة التصميم في المحادثة 📎');
-      if (cfgOn) { submit({ name: nm, phone: ph, area: ar + ' (توصيل ' + fmt(shipFee()) + ' د.أ)', address: ad, mode: ord.mode, items: custom ? [] : ord.items.map(it => ({ name: PM[it.id].raw, size: PM[it.id].sizes[it.si].raw + (ord.promo?' · كود '+ord.promo.code+' '+ord.promo.percent+'%':'') + (PM[it.id].cols[it.ci] && PM[it.id].cols[it.ci].raw ? ' - ' + PM[it.id].cols[it.ci].raw : ''), qty: it.q, price: linePrice(it,ord.promo) })), total: custom ? 0 : Math.round((itemsTotal(ord.items) + shipFee())*100)/100, days: custom ? 0 : itemsDays(ord.items) }, custom, L); return; }
+      if (cfgOn) { submit({ requestId:ord.requestId ||= crypto.randomUUID(),zone:ord.zone,code:ord.promo?.code||"",name: nm, phone: ph, area: ar + ' (توصيل ' + fmt(shipFee()) + ' د.أ)', address: ad, mode: ord.mode, items: custom ? [] : ord.items.map(it => ({ product_id: stockKey(PM[it.id]), category: PM[it.id].cat, si:it.si, ci:it.ci||0, name: PM[it.id].raw, size: PM[it.id].sizes[it.si].raw + (ord.promo?' · كود '+ord.promo.code+' '+ord.promo.percent+'%':'') + (PM[it.id].cols[it.ci] && PM[it.id].cols[it.ci].raw ? ' - ' + PM[it.id].cols[it.ci].raw : ''), qty: it.q, price: linePrice(it,ord.promo) })), total: custom ? 0 : Math.round((itemsTotal(ord.items) + shipFee())*100)/100, days: custom ? 0 : itemsDays(ord.items) }, custom, L); return; }
       err.textContent = 'الطلب غير متاح حالياً، يرجى المحاولة لاحقاً.';
     };
 
@@ -1637,6 +1666,7 @@ class Component extends DCLogic {
       if (openKey === 'F') renderF(false);
     };
     const addCart = (id, si, q, ci) => {
+      if(!checkStock([...cart,{id,q}])) return;
       ci = ci || 0;
       const ex = cart.filter(it => it.id === id && it.si === si && (it.ci || 0) === ci)[0];
       if (ex) ex.q = Math.min(20, ex.q + q); else cart.push({ id: id, si: si, ci: ci, q: q });
@@ -1657,7 +1687,7 @@ class Component extends DCLogic {
       const id = t.getAttribute('data-id');
       const i = +t.getAttribute('data-i');
       const d = +t.getAttribute('data-d');
-      const nImg = ps.id ? (cim(PM[ps.id], ps.ci).length || 3) : 3;
+      const nImg = ps.id ? (cim(PM[ps.id], ps.ci).length || 1) : 3;
       switch (a) {
         case 'open': openProduct(id, +t.getAttribute('data-si') || 0); break;
         case 'zone': {
@@ -1696,13 +1726,13 @@ class Component extends DCLogic {
         case 'gnext': ps.gi = (ps.gi + 1) % nImg; renderP(false, true); break;
         case 'gprev': ps.gi = (ps.gi + nImg - 1) % nImg; renderP(false, true); break;
         case 'gdot': ps.gi = i; renderP(false, true); break;
-        case 'pack': ps.q=i; renderP(false,false); break;
+        case 'pack': if(!checkStock([{id:ps.id,q:i}])) break; ps.q=i; renderP(false,false); break;
         case 'size': ps.si = i; renderP(false, false); break;
-        case 'pq': ps.q = Math.min(20, Math.max(1, ps.q + d)); renderP(false, false); break;
+        case 'pq': if(d>0 && !checkStock([{id:ps.id,q:ps.q+d}])) break; ps.q = Math.min(20, Math.max(1, ps.q + d)); renderP(false, false); break;
         case 'padd': addCart(ps.id, ps.si, ps.q, ps.ci); break;
         case 'color': ps.ci = Math.max(0, Math.min(PM[ps.id].cols.length - 1, i)); ps.gi = 0; renderP(false, true); break;
         case 'pbuy': openOrder([{ id: ps.id, si: ps.si, ci: ps.ci, q: ps.q }], 'single'); break;
-        case 'cq': if (cart[i]) { cart[i].q = Math.min(20, Math.max(1, cart[i].q + d)); save('sj_cart', cart); badges(); renderC(false); } break;
+        case 'cq': if (cart[i]) { if (d>0 && !checkStock([...cart,{id:cart[i].id,q:d}])) break; cart[i].q = Math.min(20, Math.max(1, cart[i].q + d)); save('sj_cart', cart); badges(); renderC(false); } break;
         case 'crm': cart.splice(i, 1); if(!cart.length) appliedPromo=null; save('sj_cart', cart); badges(); renderC(false); break;
         case 'cbuy': if (cart.length) openOrder(cart.map(it => ({ id: it.id, si: it.si, ci: it.ci || 0, q: it.q })), 'cart'); break;
         case 'browse': closeAll(); go('products'); break;
@@ -1749,7 +1779,7 @@ class Component extends DCLogic {
       const dx = e.changedTouches[0].clientX - gx;
       gx = null;
       if (Math.abs(dx) > 45) {
-        const n = (cim(PM[ps.id], ps.ci).length || 3);
+        const n = (cim(PM[ps.id], ps.ci).length || 1);
         ps.gi = (ps.gi + (dx < 0 ? 1 : n - 1)) % n;
         renderP(false, true);
       }

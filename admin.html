@@ -104,7 +104,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--orange)}
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/admin-client.js"></script>
 <script src="/shop-rules.js?v=categories1"></script>
 <script src="/config.js"></script>
 <script>
@@ -145,12 +145,7 @@ function toast(msg) {
 function num(v) { v = parseFloat(String(v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })); return isFinite(v) ? v : 0; }
 function fmtDate(s) { try { return new Date(s).toLocaleString('ar-JO', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return s; } }
 
-if (!window.supabase || !CFG.url || !CFG.key) {
-  mount(h('div', { class: 'login' }, h('div', { class: 'card' }, h('h1', null, 'الإعداد ناقص'), h('p', null, 'افتح ملف config.js وضع رابط مشروع Supabase والمفتاح العام (anon).'))));
-  return;
-}
-var sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true } });
-
+var sb=window.storeClient;
 /* ---------- تسجيل الدخول ---------- */
 var fails = 0, lockUntil = 0;
 function loginView(msg) {
@@ -204,7 +199,7 @@ function upload(file, folder, pre) {
     });
   });
 }
-function rmImg(url) {
+function rmImg(url) { if(!String(url).startsWith(location.origin+'/storage/')) return;
   var i = String(url).indexOf('/images/'); if (i < 0) return;
   sb.storage.from('images').remove([decodeURIComponent(String(url).slice(i + 8).split('?')[0])]);
 }
@@ -308,7 +303,7 @@ function show(t) {
   tab = t; drawTabs(); body.textContent = '';
   ({ orders: viewOrders, stats: viewStats, products: viewProducts, texts: viewTexts, offers: viewOffers, reviews: viewReviews, settings: viewSettings })[t]();
 }
-function logout() { try { if (rt) sb.removeChannel(rt); } catch (e) {} clearTimeout(idleT); sb.auth.signOut().then(function () { loginView(); }); }
+function logout() { clearInterval(orderTimer); try { if (rt) sb.removeChannel(rt); } catch (e) {} clearTimeout(idleT); sb.auth.signOut().then(function () { loginView(); }); }
 function idle() {
   clearTimeout(idleT); idleT = setTimeout(logout, 30 * 60 * 1000);
 }
@@ -317,22 +312,21 @@ function idle() {
 /* ---------- الطلبات ---------- */
 var orders = [], signed = {}, pendRev = 0, pendFirst = true;
 function beep() { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.08; o.start(); o.stop(a.currentTime + 0.25); } catch (e) {} }
-function watchOrders() {
-  loadOrders(true);
-  try {
-    rt = sb.channel('orders-live').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, function (p) {
-      beep(); toast('وصل طلب جديد 🧶');
-      try { if (window.Notification && Notification.permission === 'granted') new Notification('طلب جديد في سجادتك', { body: (p.new && p.new.name) || '' }); } catch (e) {}
-      loadOrders(true);
-    }).subscribe();
-  } catch (e) {}
-  loadPending();
-  setInterval(function () { if (sb) { loadOrders(true); loadPending(); } }, 45000);
+let orderTimer, latest;
+function watchOrders(){
+ clearInterval(orderTimer);latest=null;
+ loadOrders(true);loadPending();
+ orderTimer=setInterval(()=>{if(!document.hidden){loadOrders(true);loadPending()}},45000);
 }
 function loadOrders(silent) {
   return sb.from('orders').select('*').order('created_at', { ascending: false }).limit(200).then(function (r) {
     if (r.error) return fail(r.error);
-    orders = r.data || []; newCount = orders.filter(function (o) { return o.status === 'new'; }).length; drawTabs();
+    orders = r.data || [];
+ if(latest!==null && orders[0]?.status==='new' && latest!==orders[0].id){
+   beep();toast('وصل طلب جديد 🧶');
+   if(window.Notification && Notification.permission==='granted')new Notification('طلب جديد في سجادتك');
+ }
+ latest=orders[0]?.id||''; newCount = orders.filter(function (o) { return o.status === 'new'; }).length; drawTabs();
     var paths = orders.map(function (o) { return o.img; }).filter(function (p) { return p && !signed[p]; });
     var done = function () { if (tab === 'orders' && silent !== 'x') viewOrders(); };
     if (!paths.length) return done();
@@ -349,7 +343,7 @@ function viewOrders() {
   orders.forEach(function (o) {
     var ph = String(o.phone || '').replace(/[^\d+]/g, '');
     var wa = ph.replace(/^0/, '962').replace(/^\+/, '');
-    var sel = h('select', { style: 'width:auto;min-height:38px', onchange: function () {
+    var sel = h('select', { disabled:o.status==='cancel', style: 'width:auto;min-height:38px', onchange: function () {
       sb.from('orders').update({ status: sel.value }).eq('id', o.id).then(function (r) { if (r.error) fail(r.error); else loadOrders(); });
     } }, Object.keys(ST).map(function (k) { return h('option', { value: k, selected: o.status === k }, ST[k]); }));
     body.appendChild(h('div', { class: 'ord' + (o.status === 'new' ? ' new' : '') },
@@ -362,7 +356,7 @@ function viewOrders() {
       o.img ? h('div', { class: 'oimg' },
         h('img', { loading: 'lazy', src: signed[o.img] || '', alt: 'صورة الطلب', onclick: function () { lightbox(o); } }),
         h('button', { class: 'btn sec sm', onclick: function () { dlImg(o); } }, 'تنزيل الصورة')) : null,
-      h('div', { class: 'acts' }, o.status === 'approved' ? null : h('button', { class: 'btn sm', onclick: function () {
+      h('div', { class: 'acts' }, ['approved','cancel'].includes(o.status) ? null : h('button', { class: 'btn sm', onclick: function () {
         sb.from('orders').update({ status: 'approved' }).eq('id', o.id).then(function (r) { if (r.error) fail(r.error); else { toast('تم قبول الطلب'); loadOrders(); } });
       } }, 'قبول الطلب'), sel, h('button', { class: 'btn red sm', onclick: function () {
         if (!confirm('حذف هذا الطلب نهائياً' + (o.img ? ' مع صورته' : '') + '؟')) return;
@@ -408,14 +402,7 @@ function loadCartNow() {
     cartCard.appendChild(h('div', { class: 'hint' }, 'تتحدّث لحظياً. تختفي القطعة لما الزبون يشيلها أو يكمل الطلب، وتنتهي تلقائياً بعد 48 ساعة من آخر تعديل. الحساب لكل جهاز.'));
   });
 }
-function watchCart() {
-  try { if (cartCh) sb.removeChannel(cartCh); } catch (e) {}
-  try {
-    cartCh = sb.channel('cart-live').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events' }, function (p) {
-      if (p.new && p.new.type === 'cart') { clearTimeout(cartT); cartT = setTimeout(loadCartNow, 400); }
-    }).subscribe();
-  } catch (e) {}
-}
+function watchCart(){}
 setInterval(function () { if (sb && cartCard && cartCard.isConnected) loadCartNow(); }, 30000);
 function viewStats() {
   body.textContent = '';
@@ -497,7 +484,7 @@ function viewProducts() {
         ondragover:e=>e.preventDefault(),
         ondrop:e=>{e.preventDefault(); const id=e.dataTransfer.getData('application/x-product'); if(id!=='') move(+id,index);} },
         (p.imgs && p.imgs[0]) ? h('img', { class: 'th', loading: 'lazy', src: p.imgs[0], alt: '' }) : h('div', { class: 'th' }, 'بدون صورة'),
-        h('div', { class: 'tx' }, h('b', null, p.name), h('small', null, CATS[p.cat] + ((gm && gm.x && gm.x.length) ? ' + ' + gm.x.map(function (k) { return CATS[k]; }).join(' + ') : '') + (p.cat === 'kb' ? ' · ' + gl : '') + ((gm && gm.c && gm.c.length) ? ' · ' + (gm.c.length + 1) + ' ألوان' : '') + ' · ' + (p.cat!=='kb'&&!gm?.own?fixedInfo(p.cat):pr.length ? 'أسعار خاصة: ' + (lo === hi ? lo : lo + '–' + hi) + ' د.أ' : 'الأسعار الثابتة') + (p.active ? '' : ' · مخفي'))),
+        h('div', { class: 'tx' }, h('b', null, p.name + (p.stock == null ? '' : p.stock===0 ? ' · نفدت الكمية' : p.stock===1 ? ' · آخر قطعة' : ' · المتوفر ' + p.stock)), h('small', null, CATS[p.cat] + ((gm && gm.x && gm.x.length) ? ' + ' + gm.x.map(function (k) { return CATS[k]; }).join(' + ') : '') + (p.cat === 'kb' ? ' · ' + gl : '') + ((gm && gm.c && gm.c.length) ? ' · ' + (gm.c.length + 1) + ' ألوان' : '') + ' · ' + (p.cat!=='kb'&&!gm?.own?fixedInfo(p.cat):pr.length ? 'أسعار خاصة: ' + (lo === hi ? lo : lo + '–' + hi) + ' د.أ' : 'الأسعار الثابتة') + (p.active ? '' : ' · مخفي'))),
         h('div', { class: 'acts' },
           h('select',{'aria-label':'ترتيب '+p.name,style:'width:auto;max-width:120px;min-height:36px',onchange:e=>move(index,+e.target.value)},
             rows.map((_,i)=>h('option',{value:i,selected:i===index},(i+1)+(i===0?' · الأول':i===rows.length-1?' · الأخير':'')))),
@@ -548,6 +535,7 @@ function editProduct(p) {
   var cat = h('select', null, Object.keys(CATS).map(function (k) { return h('option', { value: k, selected: p.cat === k }, CATS[k]); }));
   var sort = h('input', { type: 'number', inputmode: 'numeric', value: p.sort || 0 });
   var active = h('input', { type: 'checkbox', checked: !!p.active, style: 'width:22px;min-height:22px' });
+  var stockInput = h('input',{type:'number',min:0,step:1,inputmode:'numeric',placeholder:'اتركه فارغاً لعدم تحديد الكمية',value:p.stock == null ? '' : p.stock});
   var gm0 = (p.sizes || []).filter(function (z) { return z && z.g; })[0], grp = isNew ? 'b' : gm0 && gm0.g ? gm0.g : 's';
   var mk0 = gm0 || {}, n0 = h('input', { value: mk0.n0 || '', maxlength: 40, placeholder: 'مثال: أسود' });
   var xs = (mk0.x || []).slice();
@@ -604,6 +592,7 @@ function editProduct(p) {
   var save = h('button', { class: 'btn', type: 'button' }, 'حفظ');
   var m = modal(isNew ? 'منتج جديد' : 'تعديل المنتج', h('div', { style: 'display:flex;flex-direction:column;gap:14px' },
     h('label', { class: 'fld' }, h('span', null, 'اسم القطعة'), name),
+    h('label',{class:'fld'},h('span',null,'عدد القطع المتوفرة'),stockInput,h('small',{class:'hint'},'العدد مشترك بين الأحجام والألوان والأقسام. صفر يعني نفدت الكمية.')),
     h('div', { class: 'g2' }, h('label', { class: 'fld' }, h('span', null, 'القسم'), cat), grpBox),
     h('div', { class: 'fld' }, h('label', { style: 'display:flex;gap:10px;align-items:center' }, cust, h('span', null, 'تخصيص الأحجام والأسعار لهذا المنتج')), preTxt, szBox),
     h('div', { class: 'fld' }, h('span', null, 'الصور (الأولى تظهر على البطاقة). يفضّل PNG بخلفية شفافة'), imgGrid(imgs, 'products', function (u) { removed.push(u); }, true)),
@@ -631,6 +620,9 @@ function editProduct(p) {
     if (cl.length) { mkr.c = cl; mkr.n0 = n0.value.trim(); }
     var row = { name: nm, cat: cat.value, disc: 0, sizes: sz.concat([mkr]), imgs: imgs, active: active.checked, sort: Math.round(num(sort.value)) };
     save.disabled = true;
+    const stock = stockInput.value === '' ? null : Number(stockInput.value);
+    if (!stockInput.checkValidity() || (stock!==null && (!Number.isSafeInteger(stock)||stock<0))) { save.disabled=false; return toast('أدخل عدداً صحيحاً من صفر وفوق'); }
+    if(stock !== (p.stock ?? null)) row.stock=stock;
     var q = isNew ? sb.from('products').insert(row) : sb.from('products').update(row).eq('id', p.id);
     q.then(function (r) {
       if (r.error) { save.disabled = false; return fail(r.error); }
@@ -794,6 +786,17 @@ function editReview() {
 function viewSettings() {
   body.textContent = '';
   body.appendChild(h('div', { class: 'bar' }, h('h2', null, 'الإعدادات')));
+  const channelInput=h('input',{dir:'ltr',autocomplete:'off',placeholder:'Topic أو رابط https://ntfy.sh/…'});
+  const info=h('small',{class:'hint'},'أدخل نفس اسم الموضوع المشترك فيه بتطبيق ntfy. لا تدخل كلمة مرور.');
+  const sendTest=h('button',{class:'btn',type:'button',onclick:async()=>{
+    sendTest.disabled=true;
+    const r=await sb.alerts({op:'test',topic:channelInput.value.trim()});
+    sendTest.disabled=false;
+    if(r.error){info.textContent='تعذّر الإرسال. تأكد من اسم الموضوع وصلاحية النشر.';return}
+    channelInput.value=''; info.textContent='تم حفظ الموضوع وقبل ntfy إشعار الاختبار. تأكد من وصوله لهاتفك.';
+  }},'حفظ وإرسال اختبار');
+  body.appendChild(h('div',{class:'card',style:'width:100%'},h('h3',null,'إشعارات الطلبات · ntfy'),channelInput,info,sendTest));
+  sb.alerts({op:'state'}).then(r=>{if(r.data?.enabled)info.textContent='مفعّلة. اترك الحقل فارغاً لاختبار الموضوع الحالي.'});
   var wa = h('input', { dir: 'ltr', inputmode: 'tel', placeholder: '0775059848' }), ig = h('input', { dir: 'ltr', placeholder: 'sejadtak أو رابط الصفحة' }), fb = h('input', { dir: 'ltr', placeholder: 'رابط صفحة فيسبوك' });
   var p1 = h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr' }), p2 = h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr' });
   // الخصم العام: يطبّق على السعر الأصلي ويتجاوز الخصم اليدوي مؤقتاً
@@ -935,19 +938,11 @@ function viewSettings() {
       var v = JSON.stringify({ 'in': Math.max(0, num(shIn.value)), out: Math.max(0, num(shOut.value)) });
       sb.from('site_texts').upsert({ key: 'cfg_ship', value: v }).then(function (r) { r.error ? fail(r.error) : toast('تم حفظ التوصيل'); });
     } }, 'حفظ التوصيل')));
-  body.appendChild(h('div', { class: 'card', style: 'width:100%' },
-    h('h3', { style: 'color:var(--orange);font-size:20px' }, 'تغيير كلمة السر'),
-    h('label', { class: 'fld' }, h('span', null, 'كلمة السر الجديدة (١٠ أحرف فأكثر)'), p1), h('label', { class: 'fld' }, h('span', null, 'أعدها'), p2),
-    h('button', { class: 'btn', onclick: function () {
-      if (p1.value.length < 10) return toast('كلمة السر قصيرة');
-      if (p1.value !== p2.value) return toast('غير متطابقتين');
-      sb.auth.updateUser({ password: p1.value }).then(function (r) { if (r.error) return fail(r.error); p1.value = p2.value = ''; toast('تم تغيير كلمة السر'); });
-    } }, 'تغيير')));
+  body.appendChild(h('p',null,'تُدار كلمة دخول الإدارة من إعدادات Cloudflare.'));
 }
-
 /* ---------- البداية ---------- */
 sb.auth.getSession().then(function (r) {
-  if (!r.data.session) return loginView();
+  if (!r.data.session) return loginView(r.error ? 'تعذّر الاتصال بخدمة الإدارة.' : r.data.setupError);
   sb.rpc('is_admin').then(function (x) { if (x.data === true) start(); else sb.auth.signOut().then(function () { loginView(); }); });
 });
 })();
